@@ -7,6 +7,7 @@
  * Drills (each takes an element; needs quiz.js):
  *   Cache.params  Cache.split  Cache.trace  Cache.access  Cache.amdahl
  *   Cache.write   Cache.stride Cache.coherence  Cache.pairs
+ *   Cache.bump    Cache.throughput  Cache.oversize   (Lesson 10 weak spots)
  */
 (function (root) {
   'use strict';
@@ -301,8 +302,66 @@
     });
   }
 
+  /* ---------- weak-spot generators (Lesson 10) ---------- */
+  // R3.5: change one or two parameters, give the new bit split.
+  function bump(el) {
+    card(el, function () {
+      var kb = pick([8, 16, 32, 64]), line = pick([32, 64]), ways = pick([2, 4, 8]), m = pick([32, 48]);
+      var CH = [
+        ['doubles its associativity, keeping size and line size', function (c) { c.ways *= 2; }],
+        ['doubles its total size, keeping associativity and line size', function (c) { c.kb *= 2; }],
+        ['doubles its line size, keeping size and associativity', function (c) { c.line *= 2; }],
+        ['halves its line size, keeping size and associativity', function (c) { c.line /= 2; }],
+        ['doubles both its size and its associativity', function (c) { c.kb *= 2; c.ways *= 2; }],
+        ['becomes direct-mapped, keeping size and line size', function (c) { c.ways = 1; }],
+        ['halves its associativity and doubles its size', function (c) { c.ways /= 2; c.kb *= 2; }]
+      ];
+      var ch = pick(CH), c = { kb: kb, line: line, ways: ways };
+      ch[1](c);
+      var b0 = log2(line), s0 = log2(kb * 1024 / line / ways);
+      var b = log2(c.line), s = log2(c.kb * 1024 / c.line / c.ways);
+      return { q: 'A ' + ways + '-way, <strong>' + kb + ' KB</strong> cache with <strong>' + line + '-byte</strong> lines and <strong>' + m + '-bit</strong> addresses (offset ' + b0 + ', index ' + s0 + ', tag ' + (m - s0 - b0) + ') <strong>' + ch[0] + '</strong>. Give the new split.',
+        parts: [
+          { label: 'Offset bits', answer: b, how: 'log₂(' + c.line + ').' },
+          { label: 'Index bits', answer: s, how: c.kb * 1024 + ' ÷ ' + c.line + ' ÷ ' + c.ways + ' = ' + Math.pow(2, s) + ' sets.' },
+          { label: 'Tag bits', answer: m - s - b, how: m + ' − ' + s + ' − ' + b + '. Only sets and line size move bits; size and ways matter only through the set count.' }
+        ] };
+    });
+  }
+  // R3.11: average time per access at a stride, cold misses only.
+  function throughput(el) {
+    card(el, function () {
+      var line = pick([32, 64, 128]), elem = pick([4, 8]), hit = pick([1, 2]), miss = pick([50, 80, 100, 200]);
+      var s = elem * pick([1, 2, 4, 8, 16, 32, 64]);
+      var k = Math.max(1, line / s), t = (miss + (k - 1) * hit) / k;
+      var used = Math.min(1, elem * k / line) * 100;
+      return { q: 'Reading a large array of ' + elem + '-byte elements at a stride of <strong>' + s + ' bytes</strong>. Lines are <strong>' + line + ' bytes</strong>, a hit takes <strong>' + hit + ' ns</strong> and a miss takes <strong>' + miss + ' ns</strong> in total. Each line is touched in one go and never again.',
+        parts: [
+          { label: 'Accesses per line fetched', answer: k, how: s < line ? line + ' ÷ ' + s + '.' : 'the stride is at least a line, so every access gets its own line.' },
+          { label: 'Average ns per access (2 decimals)', answer: r2(t), tol: 0.0051, how: '(1 miss + ' + (k - 1) + ' hits) ÷ ' + k + ' = (' + miss + ' + ' + (k - 1) * hit + ') ÷ ' + k + '.' },
+          { label: '% of each fetched line actually used (2 decimals)', answer: r2(used), tol: 0.0051, how: k + ' × ' + elem + ' bytes out of ' + line + '.' }
+        ] };
+    });
+  }
+  // R3.13: array a few lines bigger than an LRU cache, read in passes.
+  function oversize(el) {
+    card(el, function () {
+      var line = pick([32, 64]), ways = pick([1, 2, 4, 8]), sets = pick([32, 64, 128]), extra = int(1, sets - 1);
+      var stride = pick([4, 8, 16]), passes = pick([10, 100, 500]);
+      var lines = sets * ways, kb = lines * line / 1024;
+      var thrash = extra * (ways + 1), rest = (sets - extra) * ways;
+      var misses = ways === 1 ? extra * 2 * passes + rest : thrash * passes + rest;
+      return { q: (ways === 1 ? 'Direct-mapped' : ways + '-way') + ' LRU cache: <strong>' + sets + ' sets</strong>, <strong>' + line + '-byte</strong> lines (' + kb + ' KB). A line-aligned array that is <strong>' + extra + ' line' + (extra > 1 ? 's' : '') + ' bigger</strong> than the cache is read start to end, stride ' + stride + ' bytes, <strong>' + passes + ' times</strong>. The cache starts empty.',
+        parts: [
+          { label: 'Set number of the array\'s last line', answer: extra - 1, how: 'line ' + (lines + extra - 1) + ' mod ' + sets + '. The extra lines fill sets 0 to ' + (extra - 1) + '.' },
+          { label: 'Lines that miss on every pass', answer: ways === 1 ? extra * 2 : thrash, how: extra + ' sets hold ' + (ways + 1) + ' lines in ' + ways + ' way' + (ways > 1 ? 's' : '') + (ways === 1 ? ', so both lines in each keep evicting each other.' : ', and LRU always evicts the line needed next, so all ' + (ways + 1) + ' miss.') },
+          { label: 'Total misses', answer: misses, how: (ways === 1 ? extra * 2 : thrash) + ' × ' + passes + ' + ' + rest + ' (the other ' + (sets - extra) + ' sets miss once per line). The stride does not matter: the rest of each line hits right after its miss.' }
+        ] };
+    });
+  }
+
   /* ---------- coherence ---------- */
-  var ACT = { lr: 'a local read', lw: 'a local write', rr: 'a remote read', rw: 'a remote write' };
+  var ACT ={ lr: 'a local read', lw: 'a local write', rr: 'a remote read', rw: 'a remote write' };
   var WHY = {
     'MSI M rr': 'in the course MSI diagram, a remote read or write sends M to I, with a write-back.',
     'MESI M rr': 'write back, then downgrade to shared. This is the course MESI edge M → S.',
@@ -364,5 +423,6 @@
     go();
   }
 
-  root.Cache = { params: params, split: split, trace: trace, access: access, amdahl: amdahl, write: write, stride: stride, coherence: coherence, pairs: pairs };
+  root.Cache = { params: params, split: split, trace: trace, access: access, amdahl: amdahl, write: write, stride: stride, coherence: coherence, pairs: pairs,
+    bump: bump, throughput: throughput, oversize: oversize };
 })(typeof window !== 'undefined' ? window : globalThis);

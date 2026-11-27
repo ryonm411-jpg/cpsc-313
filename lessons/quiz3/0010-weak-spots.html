@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weak-Spot Workout</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 3 · Quiz 3 prep · Lesson 10</div>
+  <h1>Weak-Spot Workout</h1>
+  <p class="subtitle">New problems for the R3 questions you lost the most marks on, ordered weakest first.</p>
+</header>
+
+<p><strong>How to use this:</strong> each section starts with a 3-line method, then fresh problems, then an endless drill. Get 3 drill problems in a row right, then move on. Your R3 scores are in brackets.</p>
+<div class="table-scroll"><table class="data">
+<tr><th>§</th><th>Topic</th><th>R3</th></tr>
+<tr><td><a href="#s1">1</a></td><td>MSI vs MESI transitions</td><td>R3.15 (not tried)</td></tr>
+<tr><td><a href="#s2">2</a></td><td>Stride traces across eviction policies</td><td>R3.12 (33%)</td></tr>
+<tr><td><a href="#s3">3</a></td><td>MESI pairings</td><td>R3.14 (50%)</td></tr>
+<tr><td><a href="#s4">4</a></td><td>Arrays slightly bigger than the cache</td><td>R3.13 (75%)</td></tr>
+<tr><td><a href="#s5">5</a></td><td>Stride and throughput</td><td>R3.11</td></tr>
+<tr><td><a href="#s6">6</a></td><td>Write-through vs write-back break-even</td><td>R3.10</td></tr>
+<tr><td><a href="#s7">7</a></td><td>Bumping cache parameters</td><td>R3.5</td></tr>
+<tr><td><a href="#s8">8</a></td><td>Properties to bits, both directions</td><td>R3.4</td></tr>
+</table></div>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1 · MSI vs MESI (R3.15)</h2>
+<div class="callout key"><span class="label">Method</span>
+Write each core's state as a pair (Core 1, Core 2). Apply the action to the core that does it (local) and to the other core (remote).<br>
+The course protocols differ in <strong>only two places</strong>:<br>
+1. Read miss and <em>no one else</em> has the line: MSI → <strong>S</strong>, MESI → <strong>E</strong>.<br>
+2. Remote read while in <strong>M</strong>: MSI → <strong>I</strong>, MESI → <strong>S</strong> (both write back).<br>
+Everything else is identical: any local write ends in M, any remote write ends in I, hits that don't write change nothing.</div>
+
+<div class="quiz" data-answer="0"><p class="q">Both cores start in I. Core 1 reads. Core 1's state under MSI / under MESI?</p><ol class="opts"><li>MSI S, MESI E</li><li>MSI E, MESI S</li><li>MSI S, MESI S</li><li>MSI M, MESI E</li></ol><div class="why"><p>Difference 1: nobody else has the line, so MESI can mark it Exclusive. MSI has no E state, so it uses S.</p></div></div>
+
+<div class="quiz" data-answer="1"><p class="q">Core 1 is in M, Core 2 is in I. Core 2 reads. Core 1 ends in (MSI / MESI)?</p><ol class="opts"><li>MSI S, MESI S</li><li>MSI I, MESI S</li><li>MSI S, MESI I</li><li>MSI I, MESI I</li></ol><div class="why"><p>Difference 2. Core 1 writes the dirty line back either way. The course MSI diagram labels this edge "Remote R/W" and sends M to I; MESI keeps a shared copy. Core 2 ends in S in both.</p></div></div>
+
+<div class="quiz" data-answer="3"><p class="q">Both cores are in S. Core 1 writes. Do the final states differ between MSI and MESI?</p><ol class="opts"><li>Yes, Core 1 differs</li><li>Yes, Core 2 differs</li><li>Yes, both cores differ</li><li>No, both give M and I</li></ol><div class="why"><p>A local write always ends in M (with an invalidate from S), and the remote write always sends the other core to I.</p></div></div>
+
+<div class="quiz" data-answer="3"><p class="q">Core 1 is in I, Core 2 is in S. Core 1 reads. Do the final states differ?</p><ol class="opts"><li>Yes: MSI S, MESI E</li><li>Yes: MSI I, MESI S</li><li>Yes: Core 2 differs</li><li>No: both give S and S</li></ol><div class="why"><p>The trap. MESI only gives E when <em>no other cache</em> holds the line. Core 2 has it, so MESI also gives S. Difference 1 needs "no one else has it".</p></div></div>
+
+<div class="quiz" data-answer="0,3"><p class="q">Starting from the same states, which events can leave a core in a different state under MSI than under MESI? Select all.</p><ol class="opts"><li>A read miss, no other copies</li><li>A read hit on the line</li><li>A local write on the line</li><li>A remote read while in M</li><li>A remote write while in M</li></ol><div class="why"><p>Exactly the two differences. A remote write gives I in both protocols.</p></div></div>
+
+<div class="quiz" data-answer="0"><p class="q">Both start in I. Core 1 reads, Core 2 reads, Core 1 writes, Core 2 reads. Final (Core 1, Core 2)?</p><ol class="opts"><li>MSI (I, S); MESI (S, S)</li><li>MSI (S, S); MESI (S, S)</li><li>MSI (I, S); MESI (I, S)</li><li>MSI (S, I); MESI (S, S)</li></ol><div class="why"><table class="trace"><tr><th>Step</th><th>MSI</th><th>MESI</th></tr><tr><td>C1 reads</td><td>S, I</td><td>E, I</td></tr><tr><td>C2 reads</td><td>S, S</td><td>S, S</td></tr><tr><td>C1 writes</td><td>M, I</td><td>M, I</td></tr><tr><td>C2 reads</td><td><strong>I</strong>, S</td><td><strong>S</strong>, S</td></tr></table><p>Both differences appear here, but the first one disappears again at step 2.</p></div></div>
+
+<div class="quiz" data-answer="2"><p class="q">Both start in I. Core 1 reads, then Core 1 writes. How many invalidate messages are sent (MSI / MESI)?</p><ol class="opts"><li>MSI 0, MESI 1</li><li>MSI 1, MESI 1</li><li>MSI 1, MESI 0</li><li>MSI 2, MESI 1</li></ol><div class="why"><p>MSI goes I → S → M, and S → M must invalidate other copies, even though there are none. MESI goes I → E → M silently. This saved message is the whole reason E exists.</p></div></div>
+
+<div class="quiz" data-answer="1"><p class="q">Both start in I. Core 2 reads, then Core 1 reads. After <em>only the first step</em>, Core 2's state (MSI / MESI)?</p><ol class="opts"><li>MSI E, MESI S</li><li>MSI S, MESI E</li><li>MSI S, MESI S</li><li>MSI I, MESI E</li></ol><div class="why"><p>Core 2 read with no other copy. After step 2 both protocols give (S, S): MESI's E drops to S on the remote read.</p></div></div>
+
+<p><strong>Drill: one cache's next state.</strong> Watch for the two differences.</p>
+<div id="d1a"></div>
+<p><strong>Drill: two cores through a sequence.</strong> Do each one in MSI and MESI in your head before you answer.</p>
+<div id="d1b"></div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2 · Stride traces across eviction policies (R3.12)</h2>
+<div class="callout key"><span class="label">Method</span>
+1. Read the stride from the trace: count accesses per letter (see <a href="0006-strided-access.html">Lesson 6 §3</a>).<br>
+2. Look for a <strong>loop over more lines than the cache holds</strong>. Fully associative LRU gets <strong>0 hits</strong> on it; MRU keeps most lines and does far better.<br>
+3. For direct-mapped, slot = letter number mod slots (A = 0). Only letters that share a slot fight.<br>
+4. A repeated letter right after itself (A, A) is a hit under every policy.</div>
+
+<div class="quiz" data-answer="1"><p class="q">64-byte lines. The trace is <code>A A B B C C D D</code>. What is the stride?</p><ol class="opts"><li>16 bytes</li><li>32 bytes</li><li>64 bytes</li><li>128 bytes</li></ol><div class="why"><p>Exactly 2 accesses per line: half a line.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">64-byte lines. The trace is <code>A C E G</code>, with a constant stride. What is the stride?</p><ol class="opts"><li>64 bytes</li><li>96 bytes</li><li>128 bytes</li><li>256 bytes</li></ol><div class="why"><p>Every access skips exactly one line: 2 lines. (96 would give A, B, D, E.)</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">A trace touches some lines once and others twice, like <code>A A B C C D</code>. The stride is…</p><ol class="opts"><li>under half a line</li><li>between half and one line</li><li>exactly one whole line</li><li>more than one line</li></ol><div class="why"><p>Under half a line some lines would get 3 or more accesses; exactly half gives all twos.</p></div></div>
+
+<p>Now a 4-slot cache and the trace <code>A B C D E</code>, repeated 3 times (15 accesses).</p>
+<div class="quiz numeric" data-answer="0"><p class="q">Fully associative, LRU. Hits?</p><div class="why"><p>5 lines in a loop through 4 slots: LRU always evicts the line needed next. 0 hits.</p></div></div>
+<div class="quiz numeric" data-answer="8"><p class="q">Fully associative, MRU. Hits?</p><div class="why"><p>Pass 1: A–D miss, E evicts D. Pass 2: A, B, C hit, D misses and evicts C, E hits (4). Pass 3: A, B hit, C misses and evicts B, D, E hit (4). Total 8, the same as Belady's optimal here.</p></div></div>
+<div class="quiz numeric" data-answer="6"><p class="q">Direct-mapped, 4 slots. Hits?</p><div class="why"><p>A (0) and E (4 mod 4 = 0) share slot 0 and evict each other. B, C, D hit on passes 2 and 3: 3 × 2 = 6.</p></div></div>
+
+<p>Same 4-slot cache, trace <code>A C E G</code>, repeated 3 times (12 accesses).</p>
+<div class="quiz" data-answer="0"><p class="q">Which gets more hits?</p><ol class="opts"><li>Fully associative LRU</li><li>The direct-mapped cache</li><li>It is exactly a tie</li><li>Not enough information</li></ol><div class="why"><p>FA LRU: 4 lines fit in 4 slots, so 8 hits. Direct-mapped: A, E → slot 0 and C, G → slot 2. Slots 1 and 3 are never used, and every access misses: 0 hits. A stride of 2 lines wastes half a direct-mapped cache.</p></div></div>
+
+<p>Same cache, trace <code>A A B B C C D D E E</code>, repeated twice (20 accesses).</p>
+<div class="quiz numeric" data-answer="10"><p class="q">Fully associative LRU. Hits?</p><div class="why"><p>The loop is 5 lines in 4 slots, so every first touch misses. Every second touch hits. 5 per pass × 2 = 10.</p></div></div>
+<div class="quiz numeric" data-answer="13"><p class="q">Direct-mapped. Hits?</p><div class="why"><p>Pass 1: 5 hits (the repeats). Pass 2: A misses (E took slot 0), A hits; B, C, D hit all 6; E misses, E hits. 1 + 6 + 1 = 8. Total 13.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">Trace <code>A B C D</code> repeated 3 times in the 4-slot cache. Which gets the most hits: FA LRU, FA MRU, or direct-mapped?</p><ol class="opts"><li>Fully associative LRU</li><li>The direct-mapped cache</li><li>All three are tied</li><li>Fully associative MRU</li></ol><div class="why"><p>Everything fits and nothing collides, so 4 compulsory misses and 8 hits for all three. Policy only matters once something must be evicted.</p></div></div>
+
+<p><strong>Drill: trace a sequence under a given policy.</strong></p>
+<div id="d2"></div>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3 · MESI pairings (R3.14)</h2>
+<div class="callout key"><span class="label">Method</span>
+First ask: <strong>same address</strong> (same line) or just <strong>same slot / set</strong>?<br>
+Same address: M or E means "only I have it", so the other cache must be <strong>I</strong>. S pairs with S or I. I pairs with anything.<br>
+Same slot only: the tags can differ, so they're different lines and <strong>every pair is possible</strong>.</div>
+
+<div class="quiz" data-answer="0,2,4,5"><p class="q">Two MESI caches hold the <em>same address</em>. Select every possible pair.</p><ol class="opts"><li>M and I</li><li>E and S</li><li>S and S</li><li>M and S</li><li>E and I</li><li>I and I</li></ol><div class="why"><p>Allowed: one of M/E with I, or S with S or I, or I with I. E and S, or M and S, would mean an "exclusive" line has another copy.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">Core 1 holds address X in E. What must Core 2's state for X be?</p><ol class="opts"><li>M</li><li>E</li><li>S</li><li>I</li></ol><div class="why"><p>E means exclusive and clean. Any other valid copy would break "exclusive".</p></div></div>
+<div class="quiz" data-answer="2,3"><p class="q">Core 1 holds X in S. Select every state Core 2 could have for X.</p><ol class="opts"><li>M</li><li>E</li><li>S</li><li>I</li></ol><div class="why"><p>S means "others <em>may</em> have it", so Core 2 can be S or I. Core 2 can't be M or E, because those say Core 1 has no copy.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">Two MSI caches, same address. Which pair is impossible?</p><ol class="opts"><li>S and S</li><li>M and I</li><li>S and I</li><li>M and S</li></ol><div class="why"><p>Same rule without E: M pairs only with I.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">Two MESI caches. Their slots in set 5 are both in state M. Possible?</p><ol class="opts"><li>Yes, if the tags differ</li><li>No, only one M per set</li><li>Yes, but only under MSI</li><li>No, M must pair with I</li></ol><div class="why"><p>Same set just means the same index bits. Different tags are different lines, and coherence states are per line.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">MESI, same line. Core 1 is in M, Core 2 in I. Which single event makes the pair (S, S)?</p><ol class="opts"><li>Core 2 reads the line</li><li>Core 2 writes the line</li><li>Core 1 writes the line</li><li>Core 1 reads the line</li></ol><div class="why"><p>Core 1 writes back and drops to S; Core 2 loads it as S. In the course's MSI the same event gives (I, S).</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">MESI, same line, both in S. Which single event makes (E, I)?</p><ol class="opts"><li>Core 1 reads the line</li><li>Core 1 writes the line</li><li>Core 2 writes the line</li><li>No single event does it</li></ol><div class="why"><p>E is only entered from I, on a read miss with no other copy. Core 1 writing gives (M, I), not E, and Core 1 reading is a hit that changes nothing.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">MESI, same line. Which pair can <em>never</em> be reached by any sequence of reads and writes?</p><ol class="opts"><li>I and I</li><li>E and E</li><li>S and I</li><li>M and I</li></ol><div class="why"><p>Two exclusive copies of one line contradict each other.</p></div></div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4 · Arrays slightly bigger than the cache (R3.13)</h2>
+<div class="callout key"><span class="label">Method</span>
+1. Lines in array = cache lines + extra. Line <em>n</em> goes to set <em>n</em> mod sets, so the extra lines land in sets <strong>0 … extra−1</strong>.<br>
+2. Those sets hold ways + 1 lines. Under LRU, <strong>all</strong> ways + 1 miss on every pass.<br>
+3. Every other set misses once per line, on pass 1 only.<br>
+Total misses = extra × (ways + 1) × passes + (sets − extra) × ways. Stride doesn't change it, as long as it's under a line.</div>
+<p>A 16 KB, 4-way LRU cache with 64-byte lines: 256 lines, 64 sets. An array 640 bytes bigger than the cache is read at a stride of 16 bytes, 100 times.</p>
+<div class="quiz numeric" data-answer="266"><p class="q">How many lines does the array span?</p><div class="why"><p>640 ÷ 64 = 10 extra lines, so 256 + 10.</p></div></div>
+<div class="quiz numeric" data-answer="9"><p class="q">Which set holds the array's last line?</p><div class="why"><p>Line 265 mod 64 = 9. The extras fill sets 0–9.</p></div></div>
+<div class="quiz numeric" data-answer="5216"><p class="q">Total misses?</p><div class="why"><p>10 sets × 5 lines × 100 passes = 5000, plus 54 sets × 4 lines = 216 once. 5216.</p></div></div>
+<div class="quiz numeric" data-answer="0.951" data-tol="0.0006"><p class="q">Hit rate? (3 decimals)</p><div class="why"><p>Accesses = 266 lines × 4 per line × 100 = 106400. 1 − 5216/106400 ≈ 0.951.</p></div></div>
+<div class="quiz numeric" data-answer="2246"><p class="q">Same size, but <em>direct-mapped</em> (256 sets). Total misses?</p><div class="why"><p>10 extra lines go to sets 0–9, each now holding 2 lines in 1 way: 10 × 2 × 100 = 2000, plus 246 lines once. 2246.</p></div></div>
+<div class="quiz numeric" data-answer="26600"><p class="q">Same size, <em>fully associative</em> LRU. Total misses?</p><div class="why"><p>One set of 256 ways holding 266 lines: every line misses every pass. 266 × 100.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">For this slightly-too-big array, as associativity rises from direct-mapped to 4-way to 8-way (9176) to fully associative, the misses…</p><ol class="opts"><li>increase every time</li><li>decrease every time</li><li>stay about the same</li><li>first fall, then rise</li></ol><div class="why"><p>More ways means more lines share each overflowing set, and LRU thrashes the whole set. This is the opposite of the usual "more ways, fewer conflict misses" intuition, so expect it on a quiz.</p></div></div>
+<div class="quiz numeric" data-answer="752"><p class="q">Back to 4-way. The array is just <em>1 line</em> bigger than the cache. Total misses over 100 passes?</p><div class="why"><p>Set 0 holds 5 lines: 5 × 100 = 500. The other 63 sets: 63 × 4 = 252. 752.</p></div></div>
+<div class="quiz numeric" data-answer="51200"><p class="q">4-way, the array is exactly <em>twice</em> the cache. Total misses over 100 passes?</p><div class="why"><p>Every set holds 8 lines in 4 ways, so all 512 lines miss on every pass: 51200.</p></div></div>
+<p><strong>Drill.</strong> New cache, new overflow, every time.</p>
+<div id="d4"></div>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5 · Stride and throughput (R3.11)</h2>
+<div class="callout key"><span class="label">Method</span>
+One line fetch serves k = line ÷ stride accesses (k = 1 if stride ≥ line).<br>
+Average time per access = (miss + (k − 1) × hit) ÷ k. Throughput is the inverse.<br>
+So doubling a small stride roughly <strong>halves</strong> throughput, until stride = line size. After that every access is a miss, and it goes <strong>flat</strong>.</div>
+<p>64-byte lines, 4-byte <code>int</code>s, hit 1 ns, miss 100 ns total. A huge array is read once.</p>
+<div class="quiz numeric" data-answer="7.19" data-tol="0.005"><p class="q">Stride 4 bytes (every element). Average ns per access? (2 decimals)</p><div class="why"><p>k = 16: (100 + 15) ÷ 16 = 7.1875.</p></div></div>
+<div class="quiz numeric" data-answer="25.75" data-tol="0.005"><p class="q">Stride 16 bytes. Average ns per access?</p><div class="why"><p>k = 4: (100 + 3) ÷ 4.</p></div></div>
+<div class="quiz numeric" data-answer="100"><p class="q">Stride 128 bytes. Average ns per access?</p><div class="why"><p>The stride exceeds a line, so every access misses.</p></div></div>
+<div class="quiz numeric" data-answer="13.91" data-tol="0.01"><p class="q">How many times more accesses per second does stride 4 achieve than stride 64? (2 decimals)</p><div class="why"><p>100 ÷ 7.1875 ≈ 13.91. Not quite 16, because the 15 hits still cost 1 ns each.</p></div></div>
+<div class="quiz numeric" data-answer="12.5" data-tol="0.01"><p class="q">At stride 32, what percent of each fetched line is actually used?</p><div class="why"><p>2 ints × 4 bytes = 8 of 64 bytes.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">You plot throughput against stride, from 4 bytes to 1 KB, with 64-byte lines. What shape?</p><ol class="opts"><li>It falls steadily throughout</li><li>Falls until 64, then flat</li><li>It is flat until 64, then falls</li><li>It rises as the stride grows</li></ol><div class="why"><p>Below the line size each line serves fewer accesses as the stride grows. At or above it, each access already costs a full miss.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">Stride is fixed at 8 bytes, and the array grows from 4 KB to 256 MB, read repeatedly. Throughput…</p><ol class="opts"><li>drops in steps at each cache size</li><li>stays the same for every size</li><li>rises as the array grows larger</li><li>drops only once, at the L1 size</li></ol><div class="why"><p>Each time the working set outgrows L1, then L2, then L3, misses go to a slower level. This is how slides 3.6 measure cache sizes.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q"><code>int a[1024][1024]</code>, summed column by column (inner loop over rows). Stride?</p><ol class="opts"><li>4 bytes</li><li>1024 bytes</li><li>4096 bytes</li><li>4 MB</li></ol><div class="why"><p>Row-major: one row apart is 1024 × 4 bytes. Every access misses, the same as any stride above the line size.</p></div></div>
+<p><strong>Drill.</strong></p>
+<div id="d5"></div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6 · Write-through vs write-back break-even (R3.10)</h2>
+<div class="callout key"><span class="label">Method</span>
+Cache time c, source time d, fraction of misses that evict a dirty line f.<br>
+WT-NWA: always <strong>d</strong>. WB-NWA: hit c, miss c + d. WB-WA: hit c, miss <strong>c + d + f·d</strong>.<br>
+Break-even: set c·h + (1 − h)·miss = d and solve for h. Above that hit rate, write-back wins.</div>
+<div class="quiz numeric" data-answer="0.4" data-tol="0.005"><p class="q">c = 2, d = 20. Write-back, write-allocate, half of misses dirty, vs write-through, no-allocate. Break-even hit rate?</p><div class="why"><p>Miss = 2 + 20 + 10 = 32. 2h + 32(1 − h) = 20, so 30h = 12 and h = 0.4.</p></div></div>
+<div class="quiz numeric" data-answer="0.18" data-tol="0.0051"><p class="q">c = 1, d = 50, 20% of misses dirty. Same comparison. Break-even hit rate? (2 decimals)</p><div class="why"><p>Miss = 1 + 50 + 10 = 61. h + 61(1 − h) = 50, so 60h = 11 and h ≈ 0.18.</p></div></div>
+<div class="quiz numeric" data-answer="0.1" data-tol="0.005"><p class="q">c = 4, d = 40. Write-back, <em>no</em>-write-allocate vs write-through, no-allocate. Break-even?</p><div class="why"><p>4h + 44(1 − h) = 40, so 40h = 4.</p></div></div>
+<div class="quiz numeric" data-answer="0.8" data-tol="0.005"><p class="q">c = 2, d = 20, hit rate 50%. What dirty fraction f makes write-back-allocate exactly as slow as write-through-no-allocate?</p><div class="why"><p>0.5 × 2 + 0.5 × (22 + 20f) = 20, so 22 + 20f = 38 and f = 0.8.</p></div></div>
+<div class="quiz numeric" data-answer="5" data-tol="0.005"><p class="q">c = 2, d = 30, hit rate 90%, all evictions clean, write-back-allocate. Average write time in ns?</p><div class="why"><p>0.9 × 2 + 0.1 × 32 = 5. Write-through-no-allocate would take 30, so write-back is 6× faster here.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">With clean evictions and d &gt; c, at what hit rate does write-through-<em>allocate</em> match write-back-allocate?</p><ol class="opts"><li>At h = c/d</li><li>At h = 0.5</li><li>At h = 1 − c/d</li><li>At no hit rate</li></ol><div class="why"><p>WT-WA: dh + 2d(1 − h) = 2d − dh. WB-WA: ch + (c + d)(1 − h) = c + d − dh. Equal only if d = c, so write-back wins at every hit rate.</p></div></div>
+<p><strong>Drill.</strong></p>
+<div id="d6"></div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7 · Bumping cache parameters (R3.5)</h2>
+<div class="callout key"><span class="label">Method</span>
+Only two things move bits: <strong>line size</strong> (offset) and <strong>number of sets</strong> (index). Tag takes what's left.<br>
+sets = size ÷ line ÷ ways. Double size → sets ×2. Double ways → sets ÷2. Double line → sets ÷2 and offset +1.</div>
+<p>Start: 32 KB, 8-way, 64-byte lines, 48-bit addresses. Offset 6, index 6 (64 sets), tag 36.</p>
+<div class="quiz numeric" data-answer="37"><p class="q">Make it 16-way, same size. Tag bits?</p><div class="why"><p>32 sets: index 5, so tag 48 − 5 − 6 = 37.</p></div></div>
+<div class="quiz numeric" data-answer="7"><p class="q">Make it 64 KB, same ways and line size. Index bits?</p><div class="why"><p>128 sets.</p></div></div>
+<div class="quiz numeric" data-answer="5"><p class="q">Make the lines 128 bytes, same size and ways. Index bits?</p><div class="why"><p>256 slots ÷ 8 = 32 sets. Offset +1, index −1, tag unchanged at 36.</p></div></div>
+<div class="quiz numeric" data-answer="9"><p class="q">Make it direct-mapped, same size. Index bits?</p><div class="why"><p>512 slots, 1 per set: 512 sets.</p></div></div>
+<div class="quiz" data-answer="0,2"><p class="q">Which changes leave the tag bits unchanged? Select all.</p><ol class="opts"><li>Double line size only</li><li>Double the ways only</li><li>Double size and ways</li><li>Double the size only</li></ol><div class="why"><p>Double the line: one bit moves from index to offset. Double size and ways: the set count is unchanged. The other two each move one bit between index and tag.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">Doubling associativity, same total size, usually gives…</p><ol class="opts"><li>fewer conflict misses, slower hits</li><li>more compulsory misses, faster hits</li><li>fewer capacity misses, same hits</li><li>more conflict misses, faster hits</li></ol><div class="why"><p>More places per set means fewer collisions, but more tags to compare per lookup. Capacity is unchanged because the size is.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">Doubling line size, same total size. The <em>main</em> risk?</p><ol class="opts"><li>More tag bits per line</li><li>Weaker spatial locality</li><li>Half as many lines to hold data</li><li>Fewer offset bits needed</li></ol><div class="why"><p>Bigger lines exploit more spatial locality, but there are half as many of them, and each miss moves more bytes.</p></div></div>
+<p><strong>Drill.</strong></p>
+<div id="d7"></div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8 · Properties to bits, both directions (R3.4)</h2>
+<div class="callout key"><span class="label">Method</span>
+Forward: offset = log₂ line; sets = size ÷ line ÷ ways; index = log₂ sets; tag = address − index − offset.<br>
+Backward: address = tag + index + offset; size = 2<sup>index</sup> × ways × 2<sup>offset</sup>.</div>
+<div class="quiz numeric" data-answer="35"><p class="q">2 MB, 16-way, 64-byte lines, 52-bit addresses. Tag bits?</p><div class="why"><p>Offset 6. Slots 2²¹ ÷ 2⁶ = 2¹⁵; sets 2¹⁵ ÷ 2⁴ = 2¹¹, so index 11. Tag 52 − 11 − 6 = 35.</p></div></div>
+<div class="quiz numeric" data-answer="27"><p class="q">4 KB, fully associative, 32-byte lines, 32-bit addresses. Tag bits?</p><div class="why"><p>One set, so index 0. 32 − 0 − 5.</p></div></div>
+<div class="quiz numeric" data-answer="16"><p class="q">4-way. Tag 20, index 7, offset 5 bits. Cache size in KB?</p><div class="why"><p>128 sets × 4 × 32 bytes = 16384 = 16 KB. (Addresses are 32 bits.)</p></div></div>
+<div class="quiz numeric" data-answer="4"><p class="q">64 KB, 64-bit addresses, tag 50, offset 6. Associativity?</p><div class="why"><p>Index = 64 − 50 − 6 = 8, so 256 sets. Slots = 65536 ÷ 64 = 1024, and 1024 ÷ 256 = 4 ways.</p></div></div>
+<div class="quiz numeric" data-answer="1024"><p class="q">Direct-mapped, 10 index bits, 32-byte lines. How many slots?</p><div class="why"><p>Direct-mapped: sets = slots = 2¹⁰.</p></div></div>
+<p><strong>Drill.</strong></p>
+<div id="d8"></div>
+
+<div class="callout key">
+  <span class="label">Now test it</span>
+  On PrairieLearn, use "Try a new variant" on R3.15, R3.12, R3.14, R3.13, in that order. If one still goes wrong, paste the question and your answer into the terminal and I'll find the exact gap.
+</div>
+<p class="ask">If a PrairieLearn answer disagrees with this page, tell me in the terminal: the course version wins.</p>
+
+<nav class="lesson-nav">
+  <a href="0009-mock-quiz.html">← Mock quiz</a>
+  <a href="index.html">Quiz 3 plan</a>
+  <a href="../../reference/0003-cache-cheatsheet.html">Cheat sheet</a>
+</nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/cache.js"></script>
+<script>
+  Cache.coherence(document.getElementById('d1a'));
+  Cache.pairs(document.getElementById('d1b'));
+  Cache.trace(document.getElementById('d2'));
+  Cache.oversize(document.getElementById('d4'));
+  Cache.throughput(document.getElementById('d5'));
+  Cache.write(document.getElementById('d6'));
+  Cache.bump(document.getElementById('d7'));
+  Cache.params(document.getElementById('d8'));
+</script>
+</body>
+</html>

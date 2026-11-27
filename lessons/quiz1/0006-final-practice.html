@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz 1 Final Practice</title>
+<link rel="stylesheet" href="../../assets/course.css">
+<style>
+  #timer { position: sticky; top: 0; z-index: 5; display: flex; gap: .6rem; align-items: center; justify-content: flex-end; padding: .4rem 0; background: inherit; }
+  #timer .t { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.1rem; }
+  #timer.low .t { color: #c0392b; }
+</style>
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Quiz 1 retake · Final practice</div>
+  <h1>Final Practice: Mock Quiz 1, Round 2 (50 min)</h1>
+  <p class="subtitle">This is a new set. It covers the same goals as the first mock but with new numbers, so you can't answer from memory. It leans on your two weak spots: C⇄Y86 ("did it change?") and stack-frame addresses with <code>%rbx</code>. Every answer was checked in the simulator or encoder.</p>
+</header>
+
+<div id="timer"><span class="t">50:00</span><button type="button" class="btn" id="tgo">Start timer</button></div>
+
+<div class="callout key">
+  <span class="label">Rules</span>
+  Use a 50-minute timer, and keep only the three sheets open: the <a href="../../reference/y86reference (3).pdf">y86 Reference</a>, the <a href="../../reference/y86-conventions (1).pdf">Calling Conventions</a> and the <a href="../../reference/y86ImplementationDiagram.pdf">SEQ diagram</a>. Do the written questions on paper before you open their solutions. If a question takes more than 3 minutes, skip it and come back.
+</div>
+
+<!-- ===================== 1 · ISA, CCs, tracing ===================== -->
+<h2>Section 1 · ISA, condition codes, tracing</h2>
+
+<div class="quiz" data-answer="2">
+  <p class="q"><strong>Q1.</strong> Which is the shorthand for <code>cmovl %rsi, %rdi</code>?</p>
+  <ol class="opts">
+    <li><code>if (R[rdi] &lt; R[rsi]) R[rdi] = R[rsi]</code></li>
+    <li><code>if (SF ^ OF) R[rsi] = R[rdi]</code></li>
+    <li><code>if (SF ^ OF) R[rdi] = R[rsi]</code></li>
+    <li><code>R[rdi] = R[rsi]</code>, then set CCs</li>
+  </ol>
+  <div class="why"><p><code>cmovXX rA, rB</code> copies rA into rB when the condition on the <em>current CCs</em> holds. <code>l</code> = less = <code>SF ^ OF</code>. It doesn't compare the registers itself (option 1), and it never sets CCs (option 4).</p></div>
+</div>
+
+<p><strong>Q2.</strong> Right after <code>irmovq $3, %rax ; irmovq $5, %rbx ; subq %rbx, %rax</code>:</p>
+<div class="quiz" data-answer="0,3,4">
+  <p class="q">Which jumps would be <em>taken</em>? (Select all.)</p>
+  <ol class="opts"><li><code>jl</code></li><li><code>je</code></li><li><code>jg</code></li><li><code>jle</code></li><li><code>jne</code></li><li><code>jge</code></li></ol>
+  <div class="why"><p><code>subq %rbx, %rax</code> computes <code>rax − rbx = 3 − 5 = −2</code>, so ZF=0, SF=1, OF=0. That's "less than", so <code>jl</code>, <code>jle</code> and <code>jne</code> are taken. Read it as "rB compared to rA": the destination comes first in the comparison.</p></div>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p class="q"><strong>Q3.</strong> <code>xorq %rax, %rax ; irmovq $-1, %rax ; je yes</code>. Does <code>je</code> jump?</p>
+  <ol class="opts">
+    <li>No. <code>%rax</code> is −1, which is not zero</li>
+    <li>Yes. <code>irmovq</code> doesn't touch the CCs, so ZF=1 from the <code>xorq</code> still stands</li>
+    <li>No. <code>irmovq</code> with a negative value sets SF=1 and clears ZF</li>
+    <li>It depends on what <code>%rax</code> held before</li>
+  </ol>
+  <div class="why"><p>Only OPq (<code>addq subq andq xorq mulq divq modq</code>) sets the CCs. Moves, <code>irmovq</code>, push/pop and loads all leave them alone. <code>je</code> tests the flags, not the register.</p></div>
+</div>
+
+<p><strong>Q4.</strong> Trace it:</p>
+<pre><code>    irmovq $7, %rax
+    irmovq $3, %rbx
+    irmovq $10, %rcx
+    subq   %rbx, %rax
+    cmovg  %rcx, %rax
+    xorq   %rbx, %rbx
+    cmovne %rbx, %rax
+    halt</code></pre>
+<div class="quiz numeric" data-answer="10">
+  <p class="q">Final value of <code>%rax</code> (decimal)?</p>
+  <div class="why"><p><code>rax = 7 − 3 = 4</code>, which is &gt; 0, so <code>cmovg</code> sets rax = 10. <code>xorq %rbx,%rbx</code> makes rbx 0 and sets ZF=1, so <code>cmovne</code> is <em>not</em> taken. Final value: <strong>10</strong>.</p></div>
+</div>
+
+<!-- ===================== 2 · C <-> Y86 ===================== -->
+<h2>Section 2 · C ⇄ Y86 (focus area)</h2>
+
+<p><strong>Q5.</strong> <code>%rdi</code> = <code>long *a</code>, <code>%rsi</code> = <code>n</code>:</p>
+<pre><code>sum:   irmovq $0, %rax
+       irmovq $8, %r8
+       irmovq $1, %r9
+       andq   %rsi, %rsi
+       jle    done
+loop:  mrmovq (%rdi), %r10
+       addq   %r10, %rax
+       addq   %r8, %rdi
+       subq   %r9, %rsi
+       jg     loop
+done:  ret</code></pre>
+<div class="quiz" data-answer="1">
+  <p class="q">Which C does it implement?</p>
+  <ol class="opts">
+    <li><code>long s=0; do { s += *a; a++; n--; } while (n &gt; 0); return s;</code></li>
+    <li><code>long s=0; for (long i=0; i&lt;n; i++) s += a[i]; return s;</code></li>
+    <li><code>long s=0; for (long i=0; i&lt;=n; i++) s += a[i]; return s;</code></li>
+    <li><code>long s=0; for (long i=0; i&lt;n; i++) s += i; return s;</code></li>
+  </ol>
+  <div class="why"><p>The <code>andq %rsi,%rsi ; jle done</code> <strong>guard</strong> before the loop means the body can run 0 times. That makes it a <code>for</code>/<code>while</code>, not a bare <code>do-while</code> (option 1 would run once even when n = 0). It runs exactly n times, because <code>jg</code> stops when the count reaches 0, so it isn't <code>&lt;=</code>. It adds <code>mrmovq (%rdi)</code>, the array <em>element</em>, not <code>i</code>. A guard followed by a do-while is how compilers write a <code>for</code> loop.</p></div>
+</div>
+
+<p><strong>Q6. Did it change?</strong> Given <code>struct node { long val; struct node *next; };</code>, the C is:</p>
+<pre><code>long count(struct node *p) {
+    long c = 0;
+    while (p != 0) { c++; p = p-&gt;next; }
+    return c;
+}</code></pre>
+<pre><code>1  count: irmovq $0, %rax
+2         irmovq $1, %r8
+3         andq   %rdi, %rdi
+4         je     done
+5  loop:  addq   %r8, %rax
+6         mrmovq 0(%rdi), %rdi
+7         andq   %rdi, %rdi
+8         jne    loop
+9  done:  ret</code></pre>
+<div class="quiz" data-answer="2">
+  <p class="q">Exactly one line was altered from the correct translation. Which one?</p>
+  <ol class="opts">
+    <li>Line 3. It should be <code>subq</code></li>
+    <li>Line 4. It should be <code>jne</code></li>
+    <li>Line 6. <code>next</code> is the second field, so the load should be <code>8(%rdi)</code>. As written it follows <code>val</code> as if it were a pointer</li>
+    <li>Line 8. It should be <code>jg</code></li>
+  </ol>
+  <div class="why"><p>Translate each line back into C. Line 6 is <code>p = *(p + 0)</code>, which reads <code>p-&gt;val</code>. Field offsets: <code>val</code> is at 0 and <code>next</code> at 8. On a 3-node list the altered code returns 2 instead of 3, because it treats the first node's <code>val</code> (5) as the next address. Lines 3–4 are a correct null guard (<code>andq</code> a register with itself sets ZF when it's 0). <code>jg</code> would be wrong for pointers.</p></div>
+</div>
+
+<p><strong>Q7.</strong> <code>%rdi</code> = <code>a</code>, <code>%rsi</code> = <code>b</code>, with <code>b ≥ 0</code>:</p>
+<pre><code>f:     irmovq $1, %rax
+loop:  andq   %rsi, %rsi
+       je     done
+       mulq   %rdi, %rax
+       irmovq $1, %r8
+       subq   %r8, %rsi
+       jmp    loop
+done:  ret</code></pre>
+<div class="quiz" data-answer="2">
+  <p class="q">In plain English, what does <code>f</code> return, and what loop shape is it?</p>
+  <ol class="opts">
+    <li><code>a × b</code>, do-while</li>
+    <li><code>b!</code>, while</li>
+    <li><code>a</code> to the power <code>b</code>, while (test at the top, so the body can run 0 times and <code>f(a,0)</code> = 1)</li>
+    <li><code>a + b</code>, while</li>
+  </ol>
+  <div class="why"><p>It starts at 1 and multiplies by <code>a</code> once per pass, <code>b</code> times. For example, <code>f(3,4) = 81</code>. The test (<code>andq/je</code>) is at the top and the bottom is an unconditional <code>jmp</code>, which is the <code>while</code> shape. The <code>irmovq</code> between <code>mulq</code> and <code>subq</code> doesn't matter because <code>irmovq</code> sets no flags.</p></div>
+</div>
+
+<p><strong>Q8. (on paper)</strong> Write Y86 for the C below. <code>a</code> is in <code>%rdi</code>, <code>n</code> in <code>%rsi</code>, <code>k</code> in <code>%rdx</code>.</p>
+<pre><code>void scale(long *a, long n, long k) {
+    for (long i = 0; i &lt; n; i++)
+        a[i] = a[i] * k;
+}</code></pre>
+<details class="hint"><summary>Reveal a correct solution</summary>
+<pre class="bd"><code>scale:  irmovq $8, %r8          # step size (one long)
+        irmovq $1, %r9
+        andq   %rsi, %rsi       # guard: n &lt;= 0, so skip
+        jle    done
+loop:   mrmovq (%rdi), %r10     # r10 = a[i]
+        mulq   %rdx, %r10       # r10 = a[i] * k
+        rmmovq %r10, (%rdi)     # a[i] = r10   (store back)
+        addq   %r8, %rdi        # a++   (pointer moves 8 bytes)
+        subq   %r9, %rsi        # n--
+        jg     loop
+done:   ret</code></pre>
+<p>Checked in the simulator: {4, −9, 2} with k=5 becomes {20, −45, 10}. The rubric looks for four things: the guard (so n=0 does nothing), a load then a store (Y86 has no memory-to-memory multiply), a step of 8 rather than 1, and the right register order in <code>mulq</code>. Since multiplication commutes, <code>mulq %r10,%rdx</code> also computes the product, but it leaves it in <code>%rdx</code>, which wrecks <code>k</code> for the next pass.</p>
+</details>
+
+<!-- ===================== 3 · Calling conventions ===================== -->
+<h2>Section 3 · Calling conventions</h2>
+
+<div class="quiz" data-answer="1">
+  <p class="q"><strong>Q9.</strong> A function has <strong>7</strong> <code>long</code> parameters. After its prologue <code>pushq %rbp ; rrmovq %rsp, %rbp</code>, where is the 7th argument?</p>
+  <ol class="opts"><li><code>8(%rbp)</code></li><li><code>16(%rbp)</code></li><li><code>%r10</code></li><li><code>-8(%rbp)</code></li></ol>
+  <div class="why"><p>Six registers carry the first six arguments (<code>rdi rsi rdx rcx r8 r9</code>). The 7th is pushed by the caller. Counting up from the new <code>%rbp</code>: <code>0(%rbp)</code> = saved %rbp, <code>8(%rbp)</code> = return address, <code>16(%rbp)</code> = 7th argument.</p></div>
+</div>
+
+<div class="quiz" data-answer="0">
+  <p class="q"><strong>Q10.</strong> A function overwrites <code>%r12</code>, <code>%rcx</code> and <code>%rax</code>. Which must it save and restore for its caller?</p>
+  <ol class="opts"><li>Only <code>%r12</code></li><li><code>%r12</code> and <code>%rcx</code></li><li>All three</li><li>None. Saving is always the caller's job</li></ol>
+  <div class="why"><p>Callee-saved: <code>%rbx %rbp %r12 %r13 %r14</code>. <code>%rcx</code> (4th argument) and <code>%rax</code> (return value) are caller-saved, so the callee may clobber them freely.</p></div>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p class="q"><strong>Q11.</strong> Prologue: <code>pushq %rbp ; rrmovq %rsp, %rbp ; pushq %rbx</code>. The body leaves <code>%rsp</code> exactly where it was after <code>pushq %rbx</code>. Which epilogue is correct?</p>
+  <ol class="opts">
+    <li><code>popq %rbp ; popq %rbx ; ret</code></li>
+    <li><code>popq %rbx ; popq %rbp ; ret</code></li>
+    <li><code>rrmovq %rbp, %rsp ; popq %rbx ; popq %rbp ; ret</code></li>
+    <li><code>popq %rbx ; ret</code></li>
+  </ol>
+  <div class="why"><p>Pop in the reverse order of the pushes. Option 3 resets <code>%rsp</code> to <code>%rbp</code> first, so the next pop reads the saved <em>%rbp</em> into %rbx and then pops the return address into %rbp. Option 4 never restores %rbp, so <code>ret</code> pops the saved %rbp as the return address.</p></div>
+</div>
+
+<!-- ===================== 4 · Stack frame & smash ===================== -->
+<h2>Section 4 · Stack frame &amp; the smash (focus area)</h2>
+
+<p>For Q12–Q17: just before <code>call vuln</code>, <code>%rsp = 0x1000</code>.</p>
+<pre><code> 1  vuln:  pushq  %rbp
+ 2         rrmovq %rsp, %rbp
+ 3         pushq  %rbx
+ 4         irmovq $24, %r8
+ 5         subq   %r8, %rsp        # long buf[3]
+ 6         rrmovq %rsp, %rbx       # rbx = &amp;buf[0]
+ 7         ...                     # body fills buf
+ 8         irmovq $24, %r8
+ 9         addq   %r8, %rsp
+10         popq   %rbx
+11         popq   %rbp
+12         ret</code></pre>
+<details class="hint"><summary>Stuck? Hint: draw the stack first</summary>
+<p><code>call</code> pushes the return address at <code>0x1000 − 8</code>. Each <code>pushq</code> takes another 8 bytes. <code>subq $24</code> takes 24 more. Write down every address in hex before you answer anything.</p>
+</details>
+
+<div class="quiz" data-answer="2">
+  <p class="q"><strong>Q12.</strong> What value does <code>%rbx</code> hold after line 6 (the address of <code>buf[0]</code>)?</p>
+  <ol class="opts"><li><code>0xFE8</code></li><li><code>0xFE0</code></li><li><code>0xFD0</code></li><li><code>0xFC8</code></li></ol>
+  <div class="why"><p>Return address at <code>0xFF8</code>, saved %rbp at <code>0xFF0</code> (%rbp = 0xFF0), saved %rbx at <code>0xFE8</code>, then <code>0xFE8 − 0x18 = 0xFD0</code>. So buf[0]=0xFD0, buf[1]=0xFD8, buf[2]=0xFE0. Checked in the simulator.</p></div>
+</div>
+
+<div class="quiz numeric" data-answer="5">
+  <p class="q"><strong>Q13.</strong> Writing <code>buf[i]</code> for which index <code>i</code> overwrites the <strong>return address</strong>?</p>
+  <div class="why"><p><code>0xFF8 − 0xFD0 = 0x28 = 40</code>, and <code>40 / 8 = 5</code>. On the way up you pass <code>buf[3]</code> = saved %rbx and <code>buf[4]</code> = saved %rbp.</p></div>
+</div>
+
+<div class="quiz numeric" data-answer="-24">
+  <p class="q"><strong>Q14.</strong> Written relative to <code>%rbp</code>, <code>buf[1]</code> is at <code>D(%rbp)</code>. What is <code>D</code> (decimal)?</p>
+  <div class="why"><p><code>0xFD8 − 0xFF0 = −0x18 = −24</code>. Locals sit at negative offsets from %rbp. The return address is at <code>8(%rbp)</code>.</p></div>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p class="q"><strong>Q15.</strong> <code>%rax</code> holds <code>0x5A0</code>, the address of <code>win</code>. You will insert <code>rmmovq %rax, 40(%rbx)</code> to make <code>vuln</code> return to <code>win</code>. Where must it go?</p>
+  <ol class="opts">
+    <li>Between lines 5 and 6</li>
+    <li>Anywhere after line 6 and before line 10, e.g. between 7 and 8</li>
+    <li>Between lines 10 and 11</li>
+    <li>Between lines 11 and 12</li>
+  </ol>
+  <div class="why"><p><code>40(%rbx)</code> only means "the return address" while <code>%rbx</code> = <code>&amp;buf[0]</code>, which is true from line 6 until line 10. Before line 6, %rbx still holds the caller's value. At line 10, <code>popq %rbx</code> restores the caller's %rbx, so 40(%rbx) points somewhere unrelated. This is the <code>%rbx</code> trap.</p></div>
+</div>
+
+<div class="quiz" data-answer="3">
+  <p class="q"><strong>Q16.</strong> Suppose you insert the store between lines <strong>11 and 12</strong> instead, and use <code>%rsp</code>. Which instruction overwrites the return address?</p>
+  <ol class="opts"><li><code>rmmovq %rax, 40(%rsp)</code></li><li><code>rmmovq %rax, 8(%rsp)</code></li><li><code>mrmovq 0(%rsp), %rax</code></li><li><code>rmmovq %rax, 0(%rsp)</code></li></ol>
+  <div class="why"><p>After both pops, %rsp = <code>0xFF8</code>, which is exactly the return-address slot (that's what <code>ret</code> pops). So it's a store at offset 0. Option 3 is a load.</p></div>
+</div>
+
+<div class="quiz" data-answer="1">
+  <p class="q"><strong>Q17. (hex arithmetic)</strong> A different array of <code>long</code> starts at <code>%rbx = 0x2A8</code>. What is the address of element index <code>0x13</code>?</p>
+  <ol class="opts"><li><code>0x2BB</code></li><li><code>0x340</code></li><li><code>0x320</code></li><li><code>0x3A8</code></li></ol>
+  <div class="why"><p><code>0x13 × 8 = 19 × 8 = 152 = 0x98</code>, and <code>0x2A8 + 0x98 = 0x340</code> (8+8 = 0x10, carry 1; A+9+1 = 0x14, carry 1; 2+1 = 3). Option 1 forgot the ×8. A shortcut: ×8 in hex is ×2 three times: 0x13 → 0x26 → 0x4C → 0x98.</p></div>
+</div>
+
+<!-- ===================== 5 · Encoding & directives ===================== -->
+<h2>Section 5 · Encoding &amp; directives</h2>
+
+<div class="quiz" data-answer="2">
+  <p class="q"><strong>Q18.</strong> Encode <code>rmmovq %rsi, -8(%rbp)</code>.</p>
+  <ol class="opts">
+    <li><code>40 56 f8 ff ff ff ff ff ff ff</code></li>
+    <li><code>40 65 ff ff ff ff ff ff ff f8</code></li>
+    <li><code>40 65 f8 ff ff ff ff ff ff ff</code></li>
+    <li><code>50 65 f8 ff ff ff ff ff ff ff</code></li>
+  </ol>
+  <div class="why"><p><code>rmmovq rA, D(rB)</code> = <code>40 rA:rB D</code>. %rsi = 6, %rbp = 5, so the register byte is <code>65</code>. −8 as 8 bytes, little-endian, is <code>f8 ff ff ff ff ff ff ff</code>. Option 1 swaps the registers, option 2 is big-endian, and option 4 is the <code>mrmovq</code> opcode.</p></div>
+</div>
+
+<div class="quiz" data-answer="0">
+  <p class="q"><strong>Q19.</strong> Decode <code>73 34 12 00 00 00 00 00 00</code>.</p>
+  <ol class="opts"><li><code>je 0x1234</code></li><li><code>jl 0x3412</code></li><li><code>jne 0x1234</code></li><li><code>cmove %rbx, %rsp</code></li></ol>
+  <div class="why"><p><code>7</code> = jXX, and ifun <code>3</code> = <code>je</code> (jmp 0, jle 1, jl 2, je 3, jne 4, jge 5, jg 6). There's no register byte, so the next 8 bytes are Dest, little-endian: <code>0x1234</code>. The instruction is 9 bytes long.</p></div>
+</div>
+
+<pre><code>    .pos 0x100
+    irmovq $1, %rax
+    addq   %rax, %rax
+    pushq  %rax
+    .align 8
+data: .quad 7</code></pre>
+<div class="quiz" data-answer="2">
+  <p class="q"><strong>Q20.</strong> What address does the label <code>data</code> get?</p>
+  <ol class="opts"><li><code>0x10E</code></li><li><code>0x108</code></li><li><code>0x110</code></li><li><code>0x118</code></li></ol>
+  <div class="why"><p>irmovq is 10 bytes (0x100–0x109), addq is 2 (0x10A–0x10B) and pushq is 2 (0x10C–0x10D), so the next free address is <code>0x10E</code>. <code>.align 8</code> rounds up to the next multiple of 8, which is <code>0x110</code>.</p></div>
+</div>
+
+<!-- ===================== 6 · SEQ ===================== -->
+<h2>Section 6 · SEQ phases &amp; new instructions</h2>
+
+<div class="quiz" data-answer="0">
+  <p class="q"><strong>Q21.</strong> For <code>popq rA</code> in SEQ, which address does the Memory stage read from?</p>
+  <ol class="opts">
+    <li><code>valA</code>, the <em>old</em> %rsp</li>
+    <li><code>valE</code>, i.e. %rsp + 8</li>
+    <li><code>valC</code></li>
+    <li><code>valP</code></li>
+  </ol>
+  <div class="why"><p>popq: valA = valB = R[%rsp]; valE = valB + 8; <strong>valM = M8[valA]</strong>; R[%rsp] = valE; R[rA] = valM. It reads at the old top of the stack. That's why the Addr mux has both valE and valA as inputs. pushq is the opposite case, writing at valE = %rsp − 8.</p></div>
+</div>
+
+<div class="quiz" data-answer="2">
+  <p class="q"><strong>Q22.</strong> Could SEQ run <code>popadd rA</code> (<code>R[rA] = R[rA] + M[R[%rsp]]</code>, then <code>%rsp += 8</code>) as one instruction?</p>
+  <ol class="opts">
+    <li>Yes, the same way as popq, then add valM to valA in Writeback</li>
+    <li>Yes, because the ALU can add valM directly</li>
+    <li>No. It needs the ALU twice (<code>%rsp + 8</code> and <code>R[rA] + valM</code>), and valM only exists after Execute, with no wire back into the ALU</li>
+    <li>No, because it writes two registers</li>
+  </ol>
+  <div class="why"><p>Writing two registers is fine: popq already does it (port E gets %rsp, port M gets rA). What breaks it is that the ALU is used once, in Execute, and its inputs are only valA/valC/±8 and valB/0. Writeback has no adder. Always name the missing wire or resource.</p></div>
+</div>
+
+<p><strong>Q23. (on paper)</strong> Write the SEQ stages for <code>leave</code> (1 byte; means <code>rrmovq %rbp, %rsp ; popq %rbp</code>).</p>
+<details class="hint"><summary>Reveal the solution</summary>
+<pre class="bd"><code>Fetch:     icode:ifun = M1[PC]
+           valP = PC + 1
+Decode:    valA = R[%rbp]
+           valB = R[%rbp]
+Execute:   valE = valB + 8
+Memory:    valM = M8[valA]
+Writeback: R[%rsp] = valE
+           R[%rbp] = valM
+PC update: PC = valP</code></pre>
+<p>It's popq with <code>%rbp</code> standing in for <code>%rsp</code> as the source. The new stack top is the old %rbp, the saved %rbp is read from there, and %rsp ends 8 above it. Common mistakes: reading R[%rsp] in Decode (the whole point is that %rsp is about to be replaced), or reading memory at valE.</p>
+</details>
+
+<h2>Scoring</h2>
+<div class="callout">
+  <span class="label">When the timer stops</span>
+  Auto-graded: Q1–Q7 and Q9–Q22 (21 items). Self-graded: Q8 and Q23. Readiness check: ≥ 18/21 on auto-graded items, and Section 4 clean. If Section 2 slipped, do one pass of <a href="0001-c-and-y86.html">Lesson 1</a>'s back-translation drill. If Section 4 slipped, redraw the stack from Q12 until you can write every address without looking. Then stop studying and rest.
+</div>
+
+<div class="callout key">
+  <span class="label">Five things to check in the ORCA</span>
+  <ol>
+    <li>Only OPq sets CCs. irmovq, rrmovq, push/pop and mr/rmmovq don't.</li>
+    <li><code>subq rA, rB</code> means rB = rB − rA, and the jump reads "rB vs rA".</li>
+    <li>Element address = base + index × 8. Do the ×8 in hex (double it three times).</li>
+    <li>Stack offsets: 0(%rbp) saved rbp, 8(%rbp) return address, 16(%rbp) 7th arg, locals negative.</li>
+    <li>A <code>%rbx</code>-relative address only holds between the instruction that sets %rbx and the <code>popq %rbx</code>.</li>
+  </ol>
+</div>
+
+<nav class="lesson-nav">
+  <a href="0005-new-instruction-feasibility.html">← New-instruction drill</a>
+  <a href="index.html">Quiz 1 index</a>
+</nav>
+
+</main>
+<script src="../../assets/quiz.js"></script>
+<script>
+(function () {
+  var box = document.getElementById('timer'), t = box.querySelector('.t'), b = document.getElementById('tgo');
+  var left = 50 * 60, id = null;
+  function show() { t.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0'); box.classList.toggle('low', left <= 300); }
+  b.addEventListener('click', function () {
+    if (id) { clearInterval(id); id = null; b.textContent = 'Resume'; return; }
+    b.textContent = 'Pause';
+    id = setInterval(function () { if (left > 0) { left--; show(); } else { clearInterval(id); id = null; t.textContent = "Time's up"; b.disabled = true; } }, 1000);
+  });
+})();
+</script>
+</body>
+</html>

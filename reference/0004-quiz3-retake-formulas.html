@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz 3 Retake Formulas</title>
+<link rel="stylesheet" href="../assets/course.css">
+<style>
+  main { max-width: 52rem; }
+  h2 { margin-top: 1.5rem; }
+  .f { font-family: Consolas, Menlo, monospace; background: rgba(127,127,127,.12); padding: .5rem .75rem; border-radius: 4px; margin: .4rem 0; white-space: pre-wrap; }
+  .trap { font-size: .92em; }
+  .trap::before { content: "Trap: "; font-weight: 700; }
+  @media print { h2 { break-after: avoid; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">CPSC 313 · Unit 3 · Reference</p>
+  <h1>Quiz 3 retake: every formula, by question</h1>
+  <p class="meta">Built from your quiz review notes (<a href="../QUIZ3-QUESTIONS.md">QUIZ3-QUESTIONS.md</a>), with the real question numbers. Every example number was rechecked by script on 2026-11-21. One retake question will be harder or changed, so each section also says how to solve for a <em>different</em> unknown. Broader sheet: <a href="0003-cache-cheatsheet.html">Quiz 3 cheat sheet</a>.</p>
+
+  <section>
+  <h2>Q1 / Q2 · Which line does each policy evict?</h2>
+  <p>Make one table from the history: <strong>loaded at · last used · times used · next use</strong>. Then:</p>
+  <div class="f">LRU     → smallest "last used"
+MRU     → largest "last used"
+FIFO    → smallest "loaded at"   (reuse does NOT reset it)
+LFU     → smallest count          (ties → LRU; count restarts after eviction)
+Belady  → next use furthest away, or never used again</div>
+  <p class="trap">FIFO ignores reuse. Count every use for LFU, including the first load.</p>
+  </section>
+
+  <section>
+  <h2>Q3 · Stride and miss rate (line L = 64 bytes, array much bigger than the cache)</h2>
+  <div class="f">stride in bytes  S = step × element size
+miss rate = S / L     if S &lt; L
+miss rate = 1         if S ≥ L
+hit rate  = 1 − miss rate</div>
+  <p>Doubling S: if S &lt; L, the miss rate doubles, capped at 1. If S ≥ L already, it <strong>stays 1</strong>. Tripling a step that's already bigger than a line: still <strong>1</strong>.</p>
+  <p class="trap">"Stays the same" is only right when S was already ≥ 64. Check S in <em>bytes</em> first.</p>
+  </section>
+
+  <section>
+  <h2>Q4 · Memory hierarchy members</h2>
+  <div class="f">registers → L1 → L2 → L3 → (L4) → main memory → SSD / flash drive → disk drive</div>
+  <p>Test: does it <em>store</em> data at a level? ALU, decoder and branch predictor are <strong>not</strong> levels.</p>
+  </section>
+
+  <section>
+  <h2>Q5 · "Belady is always more optimal than…"</h2>
+  <p>Belady never has <em>more</em> misses, but any policy can <strong>tie</strong> it (e.g. A B A B with 2 slots). So "always strictly better" is false for every option: <strong>none of the above</strong>.</p>
+  </section>
+
+  <section>
+  <h2>Q6 · Random eviction, maximum misses</h2>
+  <div class="f">worst case = anti-Belady: on each miss, evict the line needed SOONEST
+1. every distinct line misses once (compulsory)
+2. while the cache isn't full, nothing is evicted → repeats HIT
+3. a repeat can only miss if ≥ 1 miss happened since its last use
+4. distinct lines ≤ slots → max = min = number of distinct lines</div>
+  <p class="trap">Not "every access misses". Rules 2 and 3 force some hits.</p>
+  </section>
+
+  <section>
+  <h2>Q7 · Write-back + write-allocate: average time ↔ dirty fraction</h2>
+  <div class="f">hit = c     clean miss = c + d     dirty miss = c + 2d
+T = c + m·d·(1 + p)          (m = miss rate, p = fraction of misses that are dirty)
+
+p = (T − c) / (m·d) − 1
+m = (T − c) / (d·(1 + p))
+T = c + m·d·(1 + p)</div>
+  <p>Example: c = 2, d = 50, m = 0.1, T = 9.5 gives p = 7.5 / 5 − 1 = <strong>0.5</strong>. If p comes out below 0 or above 1, recheck.</p>
+  <p><strong>Every write combination</strong> (slides 3.5):</p>
+  <table>
+    <tr><th>Combination</th><th>Write hit</th><th>Write miss</th></tr>
+    <tr><td>Write-through, no-allocate</td><td>d</td><td>d</td></tr>
+    <tr><td>Write-through, allocate</td><td>d</td><td>2d</td></tr>
+    <tr><td>Write-back, no-allocate</td><td>c</td><td>c + d</td></tr>
+    <tr><td>Write-back, allocate</td><td>c</td><td>clean c + d · dirty c + 2d</td></tr>
+  </table>
+  <div class="f">average = h·hit + (1 − h)·miss
+required hit rate:  h = (miss − target) / (miss − hit)
+break-even: set the two policies' averages equal, solve for h
+   e.g. 4h + 20(1 − h) = 8  →  h = 0.75</div>
+  <p class="trap">Write-through's cache write runs alongside the slower source write, so it's d, not c + d. A WT+allocate miss is 2d (write the source, plus fetch the line). Only a <em>dirty</em> victim adds a write-back.</p>
+  </section>
+
+  <section>
+  <h2>Q8 · Amdahl with two parts</h2>
+  <div class="f">new fraction  F = a/s₁ + (1 − a)/s₂
+speedup       = 1 / F
+new time      = old time × F   ( = old / speedup )
+one part only (s₂ = 1):  speedup = 1 / ((1 − a) + a/s₁)
+limit (s₁ → ∞):          1 / (1 − a)
+solve for s₁:  s₁ = a / (1/speedup − (1 − a)/s₂)</div>
+  <p>Quiz numbers: a = 0.52, s₁ = 3.6, s₂ = 1.4 gives F = 0.14444 + 0.34286 = <strong>0.48730</strong>, a speedup of <strong>2.0521×</strong>, and <strong>132 s → 64.32 s</strong>.</p>
+  <p class="trap">Never average the speedups. If a part gets <em>slower</em>, its s is below 1. Keep 5 decimals until the end. Check that the speedup lands between s₂ and s₁.</p>
+  <p class="small">Multi-level miss times (if they come up): add every transfer that must happen, plus one extra on a link for each dirty eviction, then the final L1 access. E.g. L1 3, L1↔L2 20, L2↔memory 50: an L2 hit costs 23, an L2 miss 73. Average = h₁·c₁ + (1 − h₁)·(h₂·23 + (1 − h₂)·73).</p>
+  </section>
+
+  <section>
+  <h2>Q9 · 2D-array loop: hits and misses</h2>
+  <div class="f">E (elements per line) = line bytes / element bytes      (double = 8)
+element number  = row × COLS + col        (C is row-major)
+its line        = ⌊element number / E⌋
+first touch of a line = MISS; later touches = HIT
+if the array fits in the cache:  misses = number of different lines touched
+                                 hits   = accesses − misses
+lines touched in one row, cols a..b = ⌊(r·COLS+b)/E⌋ − ⌊(r·COLS+a)/E⌋ + 1</div>
+  <p><strong>Counting accesses</strong> for an n × n triangle:</p>
+  <div class="f">j = i .. n−1      →  n(n+1)/2    (n = 4: 10,  n = 16: 136)
+j = i+1 .. n−1    →  n(n−1)/2    (n = 16: 120)
+j = 0 .. n−1      →  n²</div>
+  <table>
+    <tr><th><code>double arr[16][16]</code>, 2048-byte cache</th><th>E = 2 (16-byte line)</th><th>E = 4 (32-byte line)</th></tr>
+    <tr><td><code>j = i</code>, 4 × 4</td><td>6 misses, 4 hits</td><td>4 misses, 6 hits</td></tr>
+    <tr><td><code>j = i</code>, 16 × 16 (136)</td><td>72 misses, 64 hits</td><td>40 misses, 96 hits</td></tr>
+    <tr><td><code>j = i</code>, 16 × 16, <code>j += 2</code></td><td>72 misses, 0 hits</td><td>40 misses, 32 hits</td></tr>
+    <tr><td><code>j = i+1</code>, 16 × 16 (120)</td><td>64 misses, 56 hits</td><td>36 misses, 84 hits</td></tr>
+  </table>
+  <p><strong>j += 2:</strong> the same lines are touched, so misses stay the same and hits drop, which means the miss <em>rate</em> rises. <strong>Column order</strong> (<code>arr[j][i]</code>): the stride is COLS × 8 bytes. If the array fits, the totals are the <em>same</em> as row order. Order only changes which access is the miss.</p>
+  <p class="trap">An element that's never accessed is neither a hit nor a miss, even though it gets loaded. "Arr[0][1], then every other one hits" means E = 2. Read the line size's units (bytes or elements).</p>
+  </section>
+
+  <section>
+  <h2>Q10 · Address fields and masks</h2>
+  <div class="f">b = log₂(line bytes)                      offset bits
+sets = cache bytes / (line bytes × ways)
+s = log₂(sets)                            index bits  (fully associative: 0)
+t = address bits − s − b                  tag bits
+
+offset mask = line − 1                    (32-byte line: 0x1F)
+index mask  = (sets − 1) &lt;&lt; b
+tag mask    = all ones above bit b + s − 1
+index  = (addr &amp; index mask) &gt;&gt; b        write it in exactly s bits
+tag    = addr &gt;&gt; (s + b)
+offset = addr &amp; (line − 1)
+build  = (tag &lt;&lt; (s + b)) | (index &lt;&lt; b) | offset</div>
+  <table>
+    <tr><th>8 KB cache, 32-byte lines</th><th>sets</th><th>index mask</th><th>0x0040B7C4 → index</th></tr>
+    <tr><td>direct-mapped</td><td>256</td><td>0x1FE0</td><td>1011 1110</td></tr>
+    <tr><td>2-way</td><td>128</td><td>0xFE0</td><td>011 1110</td></tr>
+    <tr><td>fully associative</td><td>1</td><td>0</td><td>(none)</td></tr>
+  </table>
+  <p>Doubling the ways moves 1 bit from the index to the tag (16× moves 4). Doubling the line moves 1 bit from the index to the offset. Stride changes <strong>no</strong> bits, only the hit rate.</p>
+  <p class="trap">Take log₂ of <em>sets</em>, not lines. Group binary from the right, because fields don't line up with hex digits. 0x1F is the offset mask, not the index mask.</p>
+  </section>
+
+  <section>
+  <h2>Q11 onward · The rest of Unit 3</h2>
+  <div class="f">array too big (set-assoc LRU, repeated sequential passes):
+  set = line number mod sets
+  a set with more lines than ways → ALL its lines miss on every pass
+  sets − extra sets that fit → miss once (cold)
+  misses = extra × (ways + 1) × passes + (sets − extra) × ways
+           (array = sets × ways + extra lines, extra &lt; sets)</div>
+  <p><strong>MESI</strong> (course diagrams): a local write makes M (S→M and I→M invalidate the others; E→M is silent). A remote read moves M or E to S (course <em>MSI</em>: M→I). A remote write makes I. A local read miss gives E if no other core has the line, otherwise S. For the same address, M or E pairs only with I, and S pairs with S or I.</p>
+  <p><strong>Flynn:</strong> SISD single core · SIMD vector/GPU · MIMD multicore · MISD rare. <strong>Locality:</strong> reuse of the same data = temporal, nearby addresses = spatial. A loop over an array has both.</p>
+  </section>
+
+  <p class="next">Practice these with the drills in <a href="../lessons/quiz3/0016-retake-question-bank.html">Lesson 16, retake question bank</a>. Ask me if any formula here doesn't match what you remember from the quiz.</p>
+</main>
+</body>
+</html>
