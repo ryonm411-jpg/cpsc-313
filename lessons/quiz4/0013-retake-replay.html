@@ -150,7 +150,7 @@ Block 610 (an indirect block under the double): index 2 → 777.</p>
 <tr><td>5</td><td>Core 2 writes</td><td>I M I</td><td>writer → M, others → I</td></tr>
 </table></div>
 
-<div class="quiz" data-answer="1"><p class="q">3a · States are E I I. Core 1 writes. New states?</p><ol class="opts"><li>M I I, and invalidates are sent</li><li>M I I, silently: no one else has it</li><li>S I I</li><li>E M I</li></ol><div class="why"><p>E means "only I have it, and it's clean", so E → M needs no message to anybody. That's the whole point of E.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">3a · States are E I I. Core 1 writes. New states?</p><ol class="opts"><li>M I I, invalidates sent</li><li>M I I, no messages</li><li>S I I, no messages</li><li>E M I, invalidates sent</li></ol><div class="why"><p>E means "only I have it, and it's clean", so E → M needs no message to anybody. That's the whole point of E.</p></div></div>
 <div class="quiz" data-answer="2"><p class="q">3b · States went S S I → I M I. What happened?</p><ol class="opts"><li>Core 1 read</li><li>Core 3 wrote</li><li>Core 2 wrote</li><li>Core 2 read</li></ol><div class="why"><p>Exactly one M (Core 2), all the rest I → Core 2 wrote.</p></div></div>
 
 <h3>Drill A: operations → states</h3>
@@ -323,6 +323,11 @@ total = 1×6 + 2×4 + 9×0.2 = 6 + 8 + 1.8 = 15.8 ms</pre>
 
 <h3>Drill</h3>
 <div id="d-disk"></div>
+
+<div class="callout">
+  <span class="label">Primary source</span>
+  Your course slides, which the quiz is written from: <a href="../../../4.4-fsFileIndex.pdf">4.4 File Index</a> (Q1, Q2, Q4: multi-level and hybrid index worked examples, p. 27–44), <a href="../../../4.1-fsDecisionSpace.pdf">4.1 Decision Space</a> (Q7: "what needs to be persistent?", p. 20–42), <a href="../../../diagramMESI.pdf">the MESI diagram</a> (Q3), and the <a href="../../../dup-2.pdf">dup</a>, <a href="../../../open-2.pdf">open</a> and <a href="../../../read-2.pdf">read</a> man pages (Q5, Q6). For more on Q5, read <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf">OSTEP ch. 39, "Files and Directories"</a> (§39.4–39.7 on the open file table, fork and dup).
+</div>
 
 <h2>Before the retake</h2>
 <ol class="steps">
