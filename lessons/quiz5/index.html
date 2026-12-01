@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz 5 Prep</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5</div>
+  <h1>Quiz 5: The Plan</h1>
+  <p class="subtitle">Processes and virtual memory, taught from zero, built from the QI5.1 learning goals and the R5 practice questions. Each lesson ends in a random drill you can repeat.</p>
+</header>
+<h2>Lessons</h2>
+<ol class="steps">
+<li><a href="0001-processes-and-the-os.html"><strong>Processes, the OS and traps</strong></a>. Process, address space, isolation, VM; supervisor mode; what traps; fork and exec, with a fork-loop drill. R5.5–R5.8.</li>
+<li><a href="0002-pages-and-the-tlb.html"><strong>Pages, address bits and the TLB</strong></a>. Offset/VPN/PPN bits, translating through a TLB, when an access faults. R5.9.</li>
+<li><a href="0003-multi-level-page-tables.html"><strong>Multi-level page tables and x86-64</strong></a>. PTEs per table, levels, max virtual pages, CR3, where things live, the file-system twin. R5.10–R5.13.</li>
+<li><em>Coming next:</em> Unit 4 carry-over (directory dumps, V6 vs ext2, reachable blocks; R5.2–R5.4) and the I17.1 cache hit expression.</li>
+<li><em>Then:</em> a timed mock Quiz 5 in the R5 formats, once I have your Unit 5 slides.</li>
+</ol>
+<h2>How to use it</h2>
+<div class="table-scroll"><table class="data">
+<tr><th>Session</th><th>New</th><th>Review from memory</th></tr>
+<tr><td>1</td><td>Lesson 1</td><td></td></tr>
+<tr><td>2</td><td>Lesson 2</td><td>Fork drill ×3, and the trap/privileged lists written on paper</td></tr>
+<tr><td>3</td><td>Lesson 3</td><td>TLB drill ×3, without the lesson open</td></tr>
+<tr><td>4</td><td>R5 on PrairieLearn with new variants</td><td>Whatever R5 exposed</td></tr>
+<tr><td>5</td><td>Lesson 4 + mock quiz, timed</td><td>Redo the weakest drill</td></tr>
+</table></div>
+<p>Before each session, write from memory: the three bit formulas, the levels recipe, and the "what traps" list. Then check. That recall is what makes it stick.</p>
+<h2>Reference</h2>
+<p><a href="../../reference/0004-filesystem-cheatsheet.html">Quiz 4 file-system cheat sheet</a> (for the carry-over questions) · <a href="../quiz4/0009-directory-hexdumps.html">Directory hexdumps lesson</a> · <a href="../quiz4/0010-fd-offsets-v6-and-ext2.html">v6 vs ext2 lesson</a> · <a href="../quiz3/0015-arrays-and-addresses-from-scratch.html">Address bits for caches (Quiz 3)</a></p>
+<p class="ask">Stuck, or want to go over a question? Ask me in the terminal.</p>
+</main>
+</body>
+</html>

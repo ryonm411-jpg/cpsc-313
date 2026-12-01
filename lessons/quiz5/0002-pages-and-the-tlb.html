@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pages and the TLB</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 2</div>
+  <h1>Pages, Address Bits, and the TLB</h1>
+  <p class="subtitle">How a virtual address becomes a physical one: split it, look up the page number, glue it back together. This covers R5.9 and the "how many bits" goal.</p>
+</header>
+
+<p><strong>Your win for today:</strong> given a TLB table and a hex address, write the physical address and say whether the access faults. It takes about 25 minutes. If you did Quiz 3, you've done this before: it's the cache's tag/index/offset split with different names.</p>
+
+<h2>1 · Why pages?</h2>
+<p>The OS could map each byte separately, but the table would be bigger than memory. Instead memory is cut into fixed-size chunks called <strong>pages</strong> (in RAM they're often called <em>frames</em>), commonly 4096 bytes. A whole virtual page maps to a whole physical page.<sup class="ref"><a href="#s1">1</a></sup></p>
+<ul>
+<li><strong>One table entry per page</strong>, not per byte, so the table is 4096 times smaller.</li>
+<li><strong>Any free physical page will do.</strong> All pages are the same size, so there's no hunting for a hole big enough. This is the same reason file systems use fixed-size blocks.</li>
+<li><strong>Pages are the unit that moves to and from disk</strong> when RAM is full.</li>
+</ul>
+
+<h2>2 · Splitting an address</h2>
+<p>A virtual address has two parts. The <strong>page offset</strong> (low bits) says which byte inside the page. The <strong>virtual page number, VPN</strong> (all the bits above) says which page. Translation replaces the VPN with a <strong>physical page number, PPN</strong>, and <strong>keeps the offset unchanged</strong>, because a byte sits at the same spot inside its page in both places.</p>
+<figure>
+<svg viewBox="0 0 560 150" role="img" aria-label="Virtual address split into VPN and offset; the VPN is translated to a PPN and the offset is copied">
+  <rect x="20" y="15" width="330" height="36" class="dep-node"/><text x="185" y="33" class="dep-label">VPN  (VA bits − offset bits)</text>
+  <rect x="350" y="15" width="190" height="36" class="dep-node"/><text x="445" y="33" class="dep-label">offset  (log₂ page size)</text>
+  <rect x="140" y="99" width="210" height="36" class="dep-node"/><text x="245" y="117" class="dep-label">PPN  (PA bits − offset)</text>
+  <rect x="350" y="99" width="190" height="36" class="dep-node"/><text x="445" y="117" class="dep-label">offset  (same bits)</text>
+  <path d="M185 51 L245 99" class="dep-edge war"/><text x="150" y="80" class="dep-label" style="font-size:12px">look up (TLB / page table)</text>
+  <path d="M445 51 L445 99" class="dep-edge"/><text x="500" y="80" class="dep-label" style="font-size:12px">copied</text>
+</svg>
+<figcaption>Top: the virtual address. Bottom: the physical address. Only the page number changes.</figcaption>
+</figure>
+<div class="callout key"><span class="label">The three formulas</span>
+offset bits = log₂(page size)<br>
+VPN bits = virtual-address bits − offset bits<br>
+PPN bits = physical-address bits − offset bits</div>
+<p><strong>Example.</strong> 32-bit virtual, 20-bit physical, 4096-byte pages. Offset = log₂ 4096 = 12 bits. VPN = 32 − 12 = 20 bits, so 2<sup>20</sup> virtual pages. PPN = 20 − 12 = 8 bits, so only 2<sup>8</sup> = 256 physical pages. The virtual space is much bigger than RAM, which is normal.</p>
+<div class="callout"><span class="label">Hex shortcut</span>Each hex digit is 4 bits. A 12-bit offset is exactly the <strong>last 3 hex digits</strong>, and the VPN is everything in front. So for VA <code>0x5b02e7a4</code> with 4 KB pages: VPN = <code>0x5b02e</code>, offset = <code>0x7a4</code>.</div>
+
+<div class="quiz numeric" data-answer="10"><p class="q">Pages are 1024 bytes. How many offset bits?</p><div class="why"><p>2<sup>10</sup> = 1024.</p></div></div>
+<div class="quiz numeric" data-answer="14"><p class="q">24-bit physical addresses, 1024-byte pages. How many PPN bits?</p><div class="why"><p>24 − 10 = 14.</p></div></div>
+<div class="quiz numeric" data-answer="19"><p class="q">32-bit virtual addresses, 8 KB pages. How many VPN bits?</p><div class="why"><p>8 KB = 8192 = 2<sup>13</sup>, so the offset is 13 bits and the VPN is 32 − 13 = 19.</p></div></div>
+<p><strong>Random drill:</strong></p>
+<div id="d-bits"></div>
+
+<h2>3 · The TLB</h2>
+<p>The full VPN → PPN mapping lives in the <strong>page table</strong>, which is in memory (Lesson 3). Reading it on every load and store would make each memory access cost several. So the CPU keeps a small, fast cache of recent translations: the <strong>Translation Lookaside Buffer (TLB)</strong>.<sup class="ref"><a href="#s2">2</a></sup> Each TLB entry holds a VPN, its PPN, and the page's <strong>permissions</strong> (read/write/execute) and <strong>mode</strong> (user or supervisor).</p>
+<ul>
+<li><strong>TLB hit:</strong> the hardware translates the address, no OS involved.</li>
+<li><strong>TLB miss:</strong> on x86 the hardware walks the page table itself and fills the TLB. Still no trap, unless the page-table entry turns out to be invalid.</li>
+<li><strong>Fault:</strong> the entry is invalid, or the access isn't allowed. The CPU traps into the OS (Lesson 1).</li>
+</ul>
+
+<h2>4 · Translating, step by step</h2>
+<p>32-bit virtual addresses, a <strong>16-bit</strong> physical address space, <strong>4096-byte</strong> pages. The TLB:</p>
+<div class="table-scroll"><table class="data">
+<tr><th>VPN</th><th>PPN</th><th>Perms</th><th>Mode</th></tr>
+<tr><td><code>0x1b4f0</code></td><td><code>0x4</code></td><td>RW</td><td>user</td></tr>
+<tr><td><code>0x5b02e</code></td><td><code>0xa</code></td><td>RX</td><td>user</td></tr>
+<tr><td><code>0x6c311</code></td><td><code>0x2</code></td><td>RW</td><td>supervisor</td></tr>
+</table></div>
+<p>Translate <code>0x5b02e7a4</code>.</p>
+<ol class="steps">
+<li><strong>Bits.</strong> Offset = 12 bits (3 hex digits). PPN = 16 − 12 = 4 bits (1 hex digit). The PA is 16 bits, 4 hex digits.</li>
+<li><strong>Split.</strong> VPN = <code>0x5b02e</code>, offset = <code>0x7a4</code>.</li>
+<li><strong>Look up.</strong> VPN 0x5b02e → PPN <code>0xa</code>.</li>
+<li><strong>Glue.</strong> PA = PPN then offset = <code>0xa7a4</code>. Write all 4 digits; a PPN of 0x0 would give <code>0x07a4</code>.</li>
+<li><strong>Permissions.</strong> The page is RX and user. A read or execute is fine. A <strong>write faults</strong> (no W), whoever asks.</li>
+</ol>
+<div class="callout key"><span class="label">When does an access fault?</span>
+(1) The permission it needs (R, W or X) isn't listed. That faults for <em>everyone</em>, the OS included.<br>
+(2) The page is a <strong>supervisor</strong> page and the request comes from a <strong>user</strong> process.<br>
+A user page used by the OS doesn't fault for that reason alone; the OS can reach user memory (on x86 the U/S bit only restricts user mode). Perms "none" means every access faults.</div>
+<div class="callout"><span class="label">Assumption</span>Rule (2)'s "the OS may use user pages" is the standard x86 behaviour. I haven't seen your Unit 5 slides yet. If they say otherwise, go with the slides.</div>
+
+<div class="quiz" data-answer="2"><p class="q">Same TLB. What is the physical address of <code>0x1b4f0c08</code>?</p><ol class="opts"><li>0x0c08</li><li>0x4f0c</li><li>0x4c08</li><li>0xc084</li></ol><div class="why"><p>VPN 0x1b4f0 → PPN 0x4. Offset 0xc08. PA = 0x4c08.</p></div></div>
+<div class="quiz" data-answer="1,3"><p class="q">For VA <code>0x6c311020</code>, which requests fault? Select all.</p><ol class="opts"><li>A read from the operating system</li><li>A read from a user process</li><li>A write from the operating system</li><li>An execute from the operating system</li></ol><div class="why"><p>The page is RW and supervisor. A user read faults (supervisor page). The OS can read and write it, but there's no X, so an execute faults even for the OS.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">Which VA misses in this TLB?</p><ol class="opts"><li>0x1b4f0fff</li><li>0x1b4f1000</li><li>0x5b02e000</li><li>0x6c311abc</li></ol><div class="why"><p>0x1b4f1000 has VPN 0x1b4f1, one page past 0x1b4f0, and it isn't in the table. The hardware walks the page table; this is not yet a fault.</p></div></div>
+
+<h3>Random drill: translate with a TLB</h3>
+<p>Do at least five. Watch the number of digits in your PA.</p>
+<div id="d-tlb"></div>
+
+<h2>Read next</h2>
+<p class="cite">Primary source: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf">OSTEP ch. 18, "Paging: Introduction"</a>, sections 18.1–18.2 (VPN, offset, translation), then <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">ch. 19, "TLBs"</a>, section 19.1.</p>
+<ol class="cite" style="list-style:none;padding:0">
+<li id="s1">[1] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf">OSTEP ch. 18, Paging: Introduction</a></li>
+<li id="s2">[2] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">OSTEP ch. 19, Paging: Faster Translations (TLBs)</a>; CS:APP 3e §9.6.2</li>
+</ol>
+<p class="ask">If the bit counting or the hex split feels shaky, ask me for more examples in the terminal.</p>
+
+<nav class="lesson-nav"><a href="0001-processes-and-the-os.html">← Lesson 1: Processes and the OS</a><a href="0003-multi-level-page-tables.html">Lesson 3: Multi-level page tables →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm.js"></script>
+<script>VM.bits(document.getElementById('d-bits')); VM.translate(document.getElementById('d-tlb'));</script>
+</body>
+</html>
