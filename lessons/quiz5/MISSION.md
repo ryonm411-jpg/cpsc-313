@@ -3,7 +3,7 @@
 > Separate from the top-level MISSION.md (Quiz 2) and lessons/quiz1, quiz3, quiz4.
 
 ## Why
-Do well on Quiz 5: 50 minutes in ORCA (PrairieTest), starts Thu 2026-12-03, NO retake (slides 5.2). Started 2026-11-30; the student asked to be taught as a complete beginner ("assume I know nothing"). Schedule puts Quiz 5 at the end of week 13 / the week of 12/7 (exact date not yet given).
+Do well on Quiz 5: 50 minutes in ORCA (PrairieTest), starts Thu 2026-12-03, NO retake (slides 5.2). Started 2026-11-30; the student asked to be taught as a complete beginner ("assume I know nothing").
 
 ## Success looks like (QI5.1 learning goals)
 - Read binary dumps of directories; compare V6 and ext2 (carried over from Unit 4).
