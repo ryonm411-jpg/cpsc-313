@@ -91,7 +91,8 @@ Anything the hardware handles alone: a pipeline stall, a branch mispredict, a ca
 <li>In the <strong>child</strong> (the new process): <strong>0</strong>.</li>
 </ul>
 <p><strong><code>execve()</code></strong> does not make a new process. It throws away the current program's code and data and loads a different program <em>into the same process</em> (same process ID, same open files). If it works, it never returns. Shells use fork, then exec in the child.<sup class="ref"><a href="#s4">4</a></sup></p>
-<div class="callout"><span class="label">Course wording to watch</span>R5.5 asks whether "fork creates an address space" (yes: the child needs its own) and whether "exec creates a new address space". Exec <em>replaces the contents</em> of the existing process, so it's best read as no. If your slides say otherwise, the slides win. Please tell me.</div>
+<div class="callout"><span class="label">Course wording (confirmed by slides 5.1)</span>R5.5 asks whether "fork creates an address space": <strong>yes</strong>, the child gets its own. "Exec creates a new address space": <strong>no</strong>. Slide 5.1's picture shows the same process and the same MMU, and says "on execve, the OS <em>changes the contents</em> of these areas".<br>
+Slide 5.1 also hints that fork's copy "happening instantly" is a lie. Slide 5.5 explains it with <strong>copy-on-write</strong>: the child shares the parent's pages, marked read-only, and a page is only copied when one of them writes to it (<a href="0004-faults-and-the-slides.html">Lesson 4</a>).</div>
 
 <h3>How to trace a fork loop</h3>
 <pre><code>for (int i = 0; i &lt; 2; i++) {

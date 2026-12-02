@@ -3,7 +3,7 @@
 > Separate from the top-level MISSION.md (Quiz 2) and lessons/quiz1, quiz3, quiz4.
 
 ## Why
-Do well on Quiz 5: 50 minutes in ORCA (PrairieTest). Started 2026-11-30; the student asked to be taught as a complete beginner ("assume I know nothing"). Schedule puts Quiz 5 at the end of week 13 / the week of 12/7 (exact date not yet given).
+Do well on Quiz 5: 50 minutes in ORCA (PrairieTest), starts Thu 2026-12-03, NO retake (slides 5.2). Started 2026-11-30; the student asked to be taught as a complete beginner ("assume I know nothing"). Schedule puts Quiz 5 at the end of week 13 / the week of 12/7 (exact date not yet given).
 
 ## Success looks like (QI5.1 learning goals)
 - Read binary dumps of directories; compare V6 and ext2 (carried over from Unit 4).
@@ -17,4 +17,4 @@ Do well on Quiz 5: 50 minutes in ORCA (PrairieTest). Started 2026-11-30; the stu
 
 ## Constraints
 - Quiz references: y86 sheets, cache summary, Amdahl, MESI diagram, man pages (open, close, fopen, fclose, read, write, lseek, dup, fork, execve, pipe, ascii).
-- Course slides override outside sources. Unit 5 slides (11/23 Process Isolation, 11/25 Protected Control Transfer, 11/27 TLBs, 11/30 x86 VM, 12/2 VM Faults, 12/4 Clock) not yet supplied.
+- Course slides 5.1–5.5 (in cpsc-313/) override outside sources. Clock algorithm (P28, 12/4) is not in QI5.1 goals; not covered.

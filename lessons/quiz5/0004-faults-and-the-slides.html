@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faults and the Slides</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 4</div>
+  <h1>Faults, Copy-on-Write, and What Slides 5.3–5.5 Add</h1>
+  <p class="subtitle">Built from your Unit 5 slides. It covers what Lessons 1–3 didn't: the three kinds of VM fault, counting page faults, how much memory each page-table level reaches, PPN bits from RAM size, and what's inside a PTE.</p>
+</header>
+
+<p><strong>Your win for today:</strong> for any access, say whether it faults and whether the process survives; count page faults for an array; say how much memory an L3 entry reaches. It takes about 30 minutes. The quiz starts tomorrow, so do the drills until each one gives you three right in a row.</p>
+
+<h2>1 · Three kinds of fault <span class="cite">slide 5.5</span></h2>
+<p>A fault is <strong>not necessarily bad</strong> (slide 5.2). It just means the hardware can't finish the translation alone, so it traps and the OS decides what to do. The question is always <em>does the process get to keep running?</em></p>
+<div class="table-scroll"><table class="data">
+<tr><th>The page is…</th><th>Access</th><th>What happens</th><th>Keeps running?</th></tr>
+<tr><td>Allocated and mapped</td><td>allowed by the permissions and mode</td><td>No fault. The hardware translates it.</td><td>yes</td></tr>
+<tr><td>Allocated but swapped out (on disk), P = 0</td><td>any</td><td><strong>Page fault.</strong> The OS copies the page from disk to DRAM, updates the PTE, and resumes.</td><td><strong>yes</strong></td></tr>
+<tr><td>Copy-on-write (shared after fork, write bit 0)</td><td>write</td><td><strong>Fault.</strong> The OS makes a private copy, maps it writable, and resumes. A read doesn't fault.</td><td><strong>yes</strong></td></tr>
+<tr><td>Allocated, really read-only (e.g. a shared library)</td><td>write</td><td><strong>Fault.</strong> The OS terminates the process.</td><td>no</td></tr>
+<tr><td>Free: not allocated at all</td><td>any</td><td><strong>Segmentation fault.</strong> The OS kills the process (a NULL dereference ends here).</td><td>no</td></tr>
+</table></div>
+<div class="callout key"><span class="label">Copy-on-write explains fork</span>Copying a whole address space on every fork would be slow. Instead the OS gives the child its own page tables pointing at the <em>same</em> physical pages, and marks every page read-only in both processes. The first write to a page faults; the OS copies just that page and sets that process's write bit to 1. That's why fork "happens instantly".</div>
+<div class="quiz" data-answer="1"><p class="q">A process reads a valid heap page that was swapped to disk. What happens?</p><ol class="opts"><li>A segfault; the OS kills it</li><li>A page fault; the OS loads it</li><li>No fault; the TLB handles it</li><li>A fault; the OS copies the page</li></ol><div class="why"><p>Valid but not in memory = a page fault. The OS reads it in from disk, updates the PTE, and the process carries on.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">Right after fork, the child writes to a global variable. What happens?</p><ol class="opts"><li>No fault: the child owns it</li><li>A segfault: the page is shared</li><li>A fault: OS copies, then resumes</li><li>A fault: the OS kills the child</li></ol><div class="why"><p>The data pages are shared copy-on-write, so the write bit is 0. The OS copies the page for the child, makes it writable, and resumes.</p></div></div>
+<p><strong>Random drill:</strong></p>
+<div id="d-faults"></div>
+
+<h3>The five outcomes of one translation <span class="cite">slide 5.5, "Address Translation in One Slide"</span></h3>
+<ol class="steps">
+<li><strong>TLB hit:</strong> the PPN comes straight from the TLB.</li>
+<li><strong>TLB miss:</strong> the hardware walks CR3 → L1 → L2 → L3 → L4.</li>
+<li><strong>Successful translation and TLB load:</strong> the walk finds a present PTE; the mapping is put in the TLB.</li>
+<li><strong>Page fault:</strong> the walk finds P = 0 for a valid page; the OS uses its own info in the PTE to find the page on disk.</li>
+<li><strong>Segmentation fault:</strong> the page is invalid.</li>
+</ol>
+
+<h2>2 · Counting page faults <span class="cite">slide 5.5</span></h2>
+<p>Exactly like counting cache misses, with pages instead of lines. If nothing is in memory and nothing gets evicted, <strong>each page faults once, on its first touch</strong>. So count the <em>different pages</em> you touch.</p>
+<p><strong>Slide example.</strong> 1024-byte pages, an 8192-byte array, none of it in memory, every 4th byte read once. 8192 ÷ 1024 = <strong>8 pages, 8 faults</strong>. The stride doesn't matter as long as it's ≤ the page size.</p>
+<div class="callout"><span class="label">Two traps</span>
+If the array <strong>doesn't start on a page boundary</strong>, it spills into one extra page: +1.<br>
+If the stride is <strong>bigger than a page</strong>, some pages are never touched and never fault.</div>
+<div class="quiz numeric" data-answer="4"><p class="q">4096-byte pages, a 16,384-byte array starting at a page boundary, not in memory. You read every 64th byte. Page faults?</p><div class="why"><p>16,384 ÷ 4096 = 4 pages, each touched, so 4 faults.</p></div></div>
+<div class="quiz numeric" data-answer="3"><p class="q">1024-byte pages, a 6144-byte array starting at a page boundary. You read every 2048th byte. Page faults?</p><div class="why"><p>You read bytes 0, 2048, 4096: pages 0, 2 and 4. Pages 1, 3, 5 are never touched. 3 faults.</p></div></div>
+<p><strong>Random drill:</strong></p>
+<div id="d-count"></div>
+
+<h2>3 · Four "why" questions the slides answer <span class="cite">slide 5.5, questions 1–4</span></h2>
+<div class="table-scroll"><table class="data">
+<tr><th>Question</th><th>Answer</th></tr>
+<tr><td>Must CR3 hold a physical or virtual address?</td><td><strong>Physical.</strong> CR3 is used to translate addresses, so it can't need translating itself.</td></tr>
+<tr><td>Why do PTEs hold <em>physical</em> page numbers?</td><td>Same reason: if a PTE held a virtual address, translating it would need another translation, forever.</td></tr>
+<tr><td>Why don't PTEs need an offset?</td><td>A PTE points at a page or a page table, and both start on a page boundary, so the low 12 bits are always 0.</td></tr>
+<tr><td>How big is one page table?</td><td>512 entries × 8 bytes = 4 KB, exactly one page. "This is no accident!"</td></tr>
+</table></div>
+<p>One more from slide 5.5: the L1 <strong>cache's index + offset bits</strong> fit inside the 12-bit page offset. The offset doesn't change in translation, so the cache can start looking up the set <em>while</em> the TLB translates. If the cache needed 13 bits, one index bit would still be virtual and it couldn't start early.</p>
+
+<h2>4 · How much memory does each level reach? <span class="cite">slide 5.5, question 5</span></h2>
+<p>Work <strong>up from the bottom</strong>. An L4 entry points at one page. Each level up, an entry covers a whole table of the level below.</p>
+<div class="table-scroll"><table class="data">
+<tr><th>x86-64</th><th>One entry reaches</th><th>A whole table (512 entries) reaches</th></tr>
+<tr><td>L4</td><td>1 page = 4 KB = 2<sup>12</sup></td><td>512 × 4 KB = <strong>2 MB</strong> = 2<sup>21</sup></td></tr>
+<tr><td>L3</td><td>2 MB</td><td>512 × 2 MB = <strong>1 GB</strong> = 2<sup>30</sup></td></tr>
+<tr><td>L2</td><td>1 GB</td><td>512 × 1 GB = <strong>512 GB</strong> = 2<sup>39</sup></td></tr>
+<tr><td>L1</td><td>512 GB</td><td>512 × 512 GB = <strong>256 TB</strong> = 2<sup>48</sup>, the whole 48-bit address space</td></tr>
+</table></div>
+<div class="callout key"><span class="label">General rule (other machines)</span>In powers of two: a whole <strong>L<em>k</em></strong> table reaches 2^(offset bits + bits per level × (number of levels − <em>k</em> + 1)) bytes. One entry reaches that ÷ entries per table.</div>
+<div class="quiz numeric" data-answer="26"><p class="q">A made-up machine: 1024-byte pages, 4-byte PTEs, 3 levels. A whole L2 table reaches 2<sup>n</sup> bytes. n = ?</p><div class="why"><p>1024 ÷ 4 = 256 entries → 8 bits per level. Bottom up: an L3 entry reaches one page, 2<sup>10</sup>; a whole L3 table 2<sup>18</sup>; an L2 entry points at a whole L3 table, so 2<sup>18</sup>; a whole L2 table is 256 of those, 2<sup>26</sup> = 64 MB. Rule check: 10 + 8 × (3 − 2 + 1) = 26.</p></div></div>
+<div class="quiz numeric" data-answer="21"><p class="q">x86-64. One L3 <em>entry</em> reaches 2<sup>n</sup> bytes. n = ?</p><div class="why"><p>An L3 entry points at one whole L4 table, which reaches 2 MB = 2<sup>21</sup>.</p></div></div>
+<p><strong>Random drill:</strong></p>
+<div id="d-reach"></div>
+
+<h2>5 · PPN bits come from how much RAM there is <span class="cite">slide 5.3</span></h2>
+<p>The slides' instructor machine has 16 GB of DRAM: 16 GB = 2<sup>4</sup> × 2<sup>30</sup> = 2<sup>34</sup> bytes, so 34 physical-address bits. With 4 KB pages, <strong>PPN = 34 − 12 = 22 bits</strong>. With 32 GB it's 35 − 12 = 23. The VPN stays 48 − 12 = 36 either way. VPN and PPN can be different sizes; virtual and physical <em>pages</em> are always the same size.</p>
+<p class="muted">Powers to know: KB = 2<sup>10</sup>, MB = 2<sup>20</sup>, GB = 2<sup>30</sup>, TB = 2<sup>40</sup>.</p>
+<div id="d-ppn"></div>
+
+<h2>6 · What's inside a PTE <span class="cite">slide 5.4</span></h2>
+<div class="table-scroll"><table class="data">
+<tr><th>Bit</th><th>Meaning</th></tr>
+<tr><td>P (bit 0)</td><td>Present: is the page (or child table) in DRAM? If <strong>P = 0</strong>, the hardware ignores the other 63 bits and the OS can store whatever it wants there, such as where on disk the page is.</td></tr>
+<tr><td>R/W</td><td>0 = read-only, 1 = writable</td></tr>
+<tr><td>U/S</td><td>User or supervisor page</td></tr>
+<tr><td>A</td><td>Accessed / reference bit: set on every access (used by page replacement, the clock algorithm)</td></tr>
+<tr><td>D (level 4 only)</td><td>Dirty: set on every write</td></tr>
+<tr><td>XD (bit 63)</td><td>Execute disable, e.g. so the stack can't be run as code</td></tr>
+<tr><td>bits 12–51</td><td>The PPN of the next page table (L1–L3) or of the data page (L4)</td></tr>
+</table></div>
+<div class="quiz" data-answer="3"><p class="q">On a page fault, where does the OS find out where on disk the page lives?</p><ol class="opts"><li>In the CR3 register itself</li><li>In the TLB entry for the page</li><li>In the L1 cache's tag bits</li><li>In the PTE's bits, since P = 0</li></ol><div class="why"><p>When P = 0 the hardware ignores the rest of the PTE, so the OS uses those bits for its own information ("the OS interprets the PTE", slide 5.5). A page that isn't present can't be in the TLB.</p></div></div>
+
+<h2>Read next</h2>
+<p class="cite">Primary source: your slides <a href="../../../5.5-VMFaults.pdf">5.5 VM Faults</a>, pages "Page Faults Summary" and "Address Translation in One Slide". Then <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys.pdf">OSTEP ch. 21, "Beyond Physical Memory: Mechanisms"</a> (present bit, page faults, swap space).</p>
+<p class="ask">Ask me anything here that's unclear. The quiz is tomorrow, so it's better to ask now.</p>
+
+<nav class="lesson-nav"><a href="0003-multi-level-page-tables.html">← Lesson 3: Multi-level page tables</a><a href="0005-mock-quiz.html">Lesson 5: Mock Quiz 5 →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm2.js"></script>
+<script>
+VM2.faults(document.getElementById('d-faults'));
+VM2.count(document.getElementById('d-count'));
+VM2.reach(document.getElementById('d-reach'));
+VM2.ppn(document.getElementById('d-ppn'));
+</script>
+</body>
+</html>
