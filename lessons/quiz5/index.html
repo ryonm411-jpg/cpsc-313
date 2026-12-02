@@ -12,24 +12,22 @@
 <header class="lesson">
   <div class="kicker">CPSC 313 · Unit 5 · Quiz 5</div>
   <h1>Quiz 5: The Plan</h1>
-  <p class="subtitle">Processes and virtual memory, taught from zero, built from the QI5.1 learning goals and the R5 practice questions. Each lesson ends in a random drill you can repeat.</p>
+  <p class="subtitle">Processes and virtual memory, taught from zero, built from slides 5.1–5.5, the QI5.1 learning goals and the R5 practice questions. Quiz 5 starts Thursday Dec 3, with no retake. Each lesson ends in a random drill you can repeat.</p>
 </header>
 <h2>Lessons</h2>
 <ol class="steps">
 <li><a href="0001-processes-and-the-os.html"><strong>Processes, the OS and traps</strong></a>. Process, address space, isolation, VM; supervisor mode; what traps; fork and exec, with a fork-loop drill. R5.5–R5.8.</li>
 <li><a href="0002-pages-and-the-tlb.html"><strong>Pages, address bits and the TLB</strong></a>. Offset/VPN/PPN bits, translating through a TLB, when an access faults. R5.9.</li>
 <li><a href="0003-multi-level-page-tables.html"><strong>Multi-level page tables and x86-64</strong></a>. PTEs per table, levels, max virtual pages, CR3, where things live, the file-system twin. R5.10–R5.13.</li>
-<li><em>Coming next:</em> Unit 4 carry-over (directory dumps, V6 vs ext2, reachable blocks; R5.2–R5.4) and the I17.1 cache hit expression.</li>
-<li><em>Then:</em> a timed mock Quiz 5 in the R5 formats, once I have your Unit 5 slides.</li>
+<li><a href="0004-faults-and-the-slides.html"><strong>Faults, copy-on-write, and what slides 5.3–5.5 add</strong></a>. Page fault vs CoW vs segfault, counting page faults, memory reached per level, PPN bits from RAM size, PTE bits, why CR3 is physical.</li>
+<li><a href="0005-mock-quiz.html"><strong>Mock Quiz 5</strong></a>. 42 questions modelled one-for-one on R5.2–R5.13 and I17.1, plus slide 5.5, with a live score by topic. 50 minutes.</li>
 </ol>
 <h2>How to use it</h2>
 <div class="table-scroll"><table class="data">
 <tr><th>Session</th><th>New</th><th>Review from memory</th></tr>
-<tr><td>1</td><td>Lesson 1</td><td></td></tr>
-<tr><td>2</td><td>Lesson 2</td><td>Fork drill ×3, and the trap/privileged lists written on paper</td></tr>
-<tr><td>3</td><td>Lesson 3</td><td>TLB drill ×3, without the lesson open</td></tr>
-<tr><td>4</td><td>R5 on PrairieLearn with new variants</td><td>Whatever R5 exposed</td></tr>
-<tr><td>5</td><td>Lesson 4 + mock quiz, timed</td><td>Redo the weakest drill</td></tr>
+<tr><td>Today (Dec 2)</td><td>Lessons 1–4: drills until 3 in a row</td><td></td></tr>
+<tr><td>Tonight</td><td>Lesson 5 mock quiz, timed; paste me your score</td><td>The drills for whatever you missed</td></tr>
+<tr><td>Before you write</td><td>R5 on PrairieLearn with new variants</td><td>Write the formulas and the fault table from memory</td></tr>
 </table></div>
 <p>Before each session, write from memory: the three bit formulas, the levels recipe, and the "what traps" list. Then check. That recall is what makes it stick.</p>
 <h2>Reference</h2>
