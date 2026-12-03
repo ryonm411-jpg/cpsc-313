@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix Your Misses</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 7</div>
+  <h1>Fix Your Misses</h1>
+  <p class="subtitle">Built from what you got wrong in the Weak-spot Finder (Q1–Q20) and the reach drills. Five habits, each with fresh questions. About 25 minutes.</p>
+</header>
+
+<div class="table-scroll"><table class="data">
+<tr><th>What happened</th><th>Habit that fixes it</th></tr>
+<tr><td>Fork: answered 2, 4 and 1; right answers 6, 3 and 4 (Q1, Q11, Q20)</td><td>§1 Draw the tree, every time</td></tr>
+<tr><td>Gave 10000 (elements), 24 (bits), 10 (one entry) when the question wanted pages, pages, a whole table</td><td>§2 Answer in the unit asked</td></tr>
+<tr><td>Reach: 21 and 10 for "whole table"; typed 93</td><td>§3 The address bar</td></tr>
+<tr><td>Levels: 54 (Q5)</td><td>§4 The levels recipe, in order</td></tr>
+<tr><td>Select-alls on traps and privilege (Q4, Q12); where the disk location lives</td><td>§5 "Does it need the OS?"</td></tr>
+</table></div>
+<p>You got right: copy-on-write (Q3), V6 vs ext2 names (Q6), what points at an L4 table (Q10), PPN bits (Q16), one x86 L3 entry (21). Those are fine; skip them.</p>
+
+<section data-topic="Fork tracing" data-review="0001-processes-and-the-os.html">
+<h2>1 · Draw the tree, every time</h2>
+<p>All three fork misses came from doing it in your head. On the quiz, use paper and three rules:</p>
+<ol class="steps">
+<li><strong>Every process that reaches a <code>fork()</code> runs it</strong>, and each call adds exactly <strong>one</strong> new process. Draw a new dot and a line to it.</li>
+<li><strong>The child starts right after that fork</strong> with a copy of every variable (same <code>i</code>). It gets 0 back; the parent gets a number that isn't 0. Then it <strong>keeps going</strong>, including the rest of the loop. That's what Q1 missed.</li>
+<li><strong>Last, walk each dot to the bottom.</strong> Does an <code>if</code>, <code>break</code> or <code>exit</code> stop it? Count its <code>printf</code>s.</li>
+</ol>
+<p><strong>Q11 again, as a tree:</strong></p>
+<pre><code>pid = fork();         Orig ──► A          (A has pid 0, Orig has pid ≠ 0)
+if (pid != 0) fork(); Orig ──► B          (A skips: 0 != 0 is false)
+printf("x\n");        Orig, A, B print    → 3</code></pre>
+<p>Quick check: <strong>processes = 1 + number of fork calls</strong>. Q11 has 2 calls, so 3 processes.</p>
+
+<div class="quiz numeric" data-id="F1" data-answer="6"><p class="q">F1 How many <code>x</code> lines?</p><pre><code>for (int i = 0; i &lt; 2; i++) {
+    fork();
+    printf("x\n");
+}</code></pre><div class="why"><p>Round 0: Orig forks → 2 processes, both print (2). Round 1: both fork → 4 processes, all print (4). 2 + 4 = 6.</p></div></div>
+<div class="quiz numeric" data-id="F2" data-answer="3"><p class="q">F2 How many <code>x</code> lines?</p><pre><code>if (fork() == 0)
+    fork();
+printf("x\n");</code></pre><div class="why"><p>Orig → A. Only A got 0, so only A forks again → B. Orig, A, B print: 3. The mirror image of Q11.</p></div></div>
+<div class="quiz numeric" data-id="F3" data-answer="4"><p class="q">F3 How many lines? (Careful: <code>!=</code>.)</p><pre><code>int i;
+for (i = 0; i &lt; 3; i++)
+    if (fork() != 0) break;
+printf("%d\n", i);</code></pre><div class="why"><p>Now the <em>parent</em> leaves. Orig forks A at i = 0 and breaks, printing 0. A carries on: forks B at i = 1 and breaks, printing 1. B forks C at i = 2 and prints 2. C finishes the loop and prints 3. A chain of 4 processes, 4 lines.</p></div></div>
+<div class="quiz numeric" data-id="F4" data-answer="1"><p class="q">F4 How many <code>x</code> lines?</p><pre><code>for (int i = 0; i &lt; 2; i++)
+    if (fork() == 0)
+        exit(0);
+printf("x\n");</code></pre><div class="why"><p>Each child exits before reaching the printf. Only the original gets there: 1 line (3 processes existed, though).</p></div></div>
+<p><strong>Drill until 3 in a row.</strong> It mixes every twist: break, exit, one-sided forks, printf inside or outside the loop.</p>
+<div id="d-fork"></div>
+</section>
+
+<section data-topic="Answer in the unit asked" data-review="0004-faults-and-the-slides.html">
+<h2>2 · Answer in the unit asked</h2>
+<p>In Q8, Q13 and a reach drill your working was right, but you answered in the wrong unit. Before typing, read the <strong>last few words</strong> of the question:</p>
+<div class="table-scroll"><table class="data">
+<tr><th>The question asks for…</th><th>Give</th><th>Example</th></tr>
+<tr><td>how many <strong>bits</strong></td><td>the exponent</td><td>24</td></tr>
+<tr><td>how many <strong>pages / entries</strong></td><td>2<sup>bits</sup>, the full number</td><td>2<sup>24</sup> = 16,777,216</td></tr>
+<tr><td>how many <strong>page faults</strong></td><td>pages touched: <strong>bytes</strong> ÷ page size, rounded up (bytes = elements × size of one)</td><td>10,000 ints = 40,000 B → 10</td></tr>
+<tr><td>"2<sup>n</sup> bytes, n = ?"</td><td>n only</td><td>18</td></tr>
+</table></div>
+<div class="quiz numeric" data-id="U1" data-answer="12"><p class="q">U1 2048-byte pages. An array of 3,000 <code>double</code>s (8 bytes each) starts on a page boundary, none of it in memory. You read every element once. Page faults?</p><div class="why"><p>3,000 × 8 = 24,000 bytes. 24,000 ÷ 2048 = 11.7 → 12 pages → 12 faults. Not 3,000.</p></div></div>
+<div class="quiz numeric" data-id="U2" data-answer="65536"><p class="q">U2 Addresses of at most 32 bits, 2-level page tables, 1024-byte pages, 4-byte PTEs. Maximum number of virtual <strong>pages</strong>?</p><div class="why"><p>256 per table → 8 bits; 2 levels → 16. The address allows 32 − 10 = 22. Smaller is 16 bits, but they asked for pages: 2<sup>16</sup> = 65,536.</p></div></div>
+<div class="quiz numeric" data-id="U3" data-answer="23"><p class="q">U3 36-bit virtual addresses, 8 KB pages. How many VPN <strong>bits</strong>?</p><div class="why"><p>Offset log₂ 8192 = 13. 36 − 13 = 23. Bits, so just 23 (the number of pages would be 2<sup>23</sup>).</p></div></div>
+</section>
+
+<section data-topic="Reach: entry vs whole table" data-review="0004-faults-and-the-slides.html">
+<h2>3 · Reach: the address bar</h2>
+<p>Draw the address for <em>this</em> machine, not x86. Bits per level = log₂(page ÷ PTE size); offset = log₂(page). The level that points at data pages goes next to the offset.</p>
+<pre><code>2048-byte pages, 8-byte PTEs, 3 levels → 256 entries → 8 bits per level, 11 offset bits
+
+[ L1: 8 ] [ L2: 8 ] [ L3: 8 ] [ offset: 11 ]</code></pre>
+<div class="callout key"><span class="label">The rule</span><strong>One entry</strong> at level k: add up everything to the <em>right</em> of k.<br><strong>A whole table</strong> at level k: k's own bits <em>plus</em> everything to the right.</div>
+<div class="quiz numeric" data-id="R1" data-answer="19"><p class="q">R1 That machine. One whole <strong>L3 table</strong> reaches 2<sup>n</sup> bytes. n = ?</p><div class="why"><p>L3's own 8 + offset 11 = 19. (256 entries × 2048-byte pages = 2<sup>8</sup> × 2<sup>11</sup>.)</p></div></div>
+<div class="quiz numeric" data-id="R2" data-answer="27"><p class="q">R2 Same machine. One <strong>L1 entry</strong>. n = ?</p><div class="why"><p>Everything right of L1: 8 + 8 + 11 = 27.</p></div></div>
+<div class="quiz numeric" data-id="R3" data-answer="35"><p class="q">R3 Same machine. One whole <strong>L1 table</strong>. n = ?</p><div class="why"><p>L1's own 8 + 27 = 35, which is the whole address: 8 + 8 + 8 + 11.</p></div></div>
+<p><strong>Drill until 3 in a row:</strong></p>
+<div id="d-reach"></div>
+</section>
+
+<section data-topic="Levels recipe" data-review="0003-multi-level-page-tables.html">
+<h2>4 · The levels recipe, in order</h2>
+<p>On Q5 you subtracted the wrong thing. Do the four steps in this order, writing each number down:</p>
+<ol class="steps">
+<li><strong>Usable bits</strong> = address bits − unused top bits.</li>
+<li><strong>VPN bits</strong> = usable − offset bits.</li>
+<li><strong>Bits per level</strong> = log₂(page size ÷ PTE size).</li>
+<li><strong>Levels</strong> = VPN ÷ bits per level, <strong>rounded up</strong>.</li>
+</ol>
+<div class="quiz numeric" data-id="L1" data-answer="3"><p class="q">L1 64-bit addresses, top 24 bits unused, 8192-byte pages, 8-byte PTEs. Levels?</p><div class="why"><p>Usable 64 − 24 = 40. VPN 40 − 13 = 27. 8192 ÷ 8 = 1024 → 10 bits. 27 ÷ 10 = 2.7 → 3.</p></div></div>
+<div class="quiz numeric" data-id="L2" data-answer="2"><p class="q">L2 32-bit addresses (all used), 4096-byte pages, 4-byte PTEs. Levels?</p><div class="why"><p>Usable 32. VPN 32 − 12 = 20. 4096 ÷ 4 = 1024 → 10 bits. 20 ÷ 10 = 2.</p></div></div>
+</section>
+
+<section data-topic="Does it need the OS?" data-review="0001-processes-and-the-os.html">
+<h2>5 · "Does it need the OS?"</h2>
+<div class="table-scroll"><table class="data">
+<tr><th>Goes to the OS (a trap)</th><th>Stays in user mode</th></tr>
+<tr><td><strong>System calls</strong>: read, write, open, close, fork, execve, exit…<br><strong>Exceptions</strong>: divide by 0, page fault (not present / CoW / bad address), privileged instruction<br><strong>Interrupts</strong>: timer, disk finished, keyboard</td><td>Arithmetic, loads and stores that work, cache and TLB hits or misses, branch mispredicts, calling your own functions or library functions like strlen</td></tr>
+</table></div>
+<p><strong>Privileged</strong> = anything that would let one program take over the machine: turn off interrupts, halt, change the trap table, change CR3 or page tables, talk to devices, set the timer. Making a system call is <em>not</em> privileged; it's how a user program asks.</p>
+<div class="quiz" data-id="O1" data-answer="0,2,4"><p class="q">O1 Which always hand control to the OS? Select all.</p><ol class="opts"><li>It calls write to print some text</li><li>It reads a local variable on its stack</li><li>It reads a page that was swapped out</li><li>It calls a function that it wrote</li><li>The disk finishes a read and signals</li></ol><div class="why"><p>write: system call. Swapped-out page: page fault (exception). Disk done: interrupt. Reading your stack (if present) and calling your own function are plain user-mode work.</p></div></div>
+<div class="quiz" data-id="O2" data-answer="1,3,5"><p class="q">O2 Which can only be done in supervisor mode? Select all.</p><ol class="opts"><li>Call fork to make a child</li><li>Load a new value into CR3</li><li>Jump to another function</li><li>Set the timer's countdown</li><li>Read its own code bytes</li><li>Send commands to the disk</li></ol><div class="why"><p>CR3 picks the page tables, the timer lets the OS take the CPU back, and devices must go through the OS. Calling fork is a system call, which user programs are allowed to make.</p></div></div>
+<div class="quiz" data-id="O3" data-answer="1"><p class="q">O3 A page was swapped out. Where does the OS write down where on disk it went?</p><ol class="opts"><li>In the TLB entry for that page</li><li>In the PTE's other bits (P = 0)</li><li>In the CR3 register of the CPU</li><li>In the tag bits of the L1 cache</li></ol><div class="why"><p>With P = 0 the hardware ignores the rest of the PTE, so the OS uses those bits for its own notes (slide 5.5). A page that isn't present is never in the TLB.</p></div></div>
+</section>
+
+<h2>Your score</h2>
+<div id="score"></div>
+
+<h2>Then</h2>
+<ol>
+<li>Finish <a href="0006-weak-spot-finder.html">Lesson 6</a>, <strong>Q21–Q28</strong>. You hadn't reached those; it now saves your results.</li>
+<li>If you have 50 minutes before the quiz, take the <a href="0005-mock-quiz.html">Mock Quiz</a> timed. If not, just do section B (fork and traps) and section D (page tables).</li>
+</ol>
+
+<p class="cite">Primary source: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-api.pdf">OSTEP ch. 5, Process API</a> (fork traces, §5.1–5.3) and <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-smalltables.pdf">OSTEP ch. 20</a> (multi-level tables). Your slides 5.1–5.5 win if anything disagrees.</p>
+<p class="ask">Stuck on any of these? Paste the question to me in the terminal and we'll walk through it.</p>
+
+<nav class="lesson-nav"><a href="0006-weak-spot-finder.html">← Lesson 6: Weak-spot finder</a><a href="index.html">Quiz 5 plan →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm2.js"></script>
+<script src="../../assets/fork2.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+Fork2.drill(document.getElementById('d-fork'));
+VM2.reach(document.getElementById('d-reach'));
+Score.mount(document.getElementById('score'));
+</script>
+</body>
+</html>

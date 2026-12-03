@@ -65,3 +65,10 @@
 - Student asked for exam-likely practice that finds weak areas. Built quiz5/0006-weak-spot-finder.html: 28 interleaved questions over 11 skills, new numbers, twists (one-sided fork, fork+break, 64 KB pages, round-up levels, address-width-limited max pages, stride > page, OS write fault).
 - score.js now takes data-review on any [data-topic] element: shows "Fix these first" (weakest first) and review links. Mock quiz unchanged.
 - Waiting on: Lesson 6 + Lesson 5 results, real R5.13 options.
+
+## 2026-12-03 — Lesson 6 misses (from a pasted transcript; scores lost to a tab reload)
+- Missed: Q1 fork (said 2, ans 6), Q4 traps select-all, Q5 levels (54: did 64−10), Q8 faults (10000: counted elements), Q11 fork (4 vs 3), Q12 privileged select-all, Q13 (24: gave bits not pages), Q20 fork+break (1 vs 4); reach drills: whole table vs one entry, used x86 9 bits on a made-up machine; PTE P=0 disk-location question.
+- Right: Q3 CoW, Q6 V6 names, Q10, Q16, x86 L3 entry.
+- Not reached: Q21–Q28.
+- Student also studies with another AI chat; it taught the same "address bar" reach rule. Its gloss of "the OS faulting on a write" was off (it means the OS writing to a page with no W faults).
+- Built quiz5/0007-fix-your-misses.html + assets/fork2.js (fork simulator that explores both sides of each fork; checked against Q1/Q11/Q20).
