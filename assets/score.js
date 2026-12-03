@@ -22,19 +22,24 @@
     return { all: all, by: by };
   }
   function mount(el) {
+    var key = 'score:' + location.pathname, saved = null;
+    try { saved = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+    function text(s) {
+      return 'Score ' + s.all.ok + '/' + s.all.done + '\n' + Object.keys(s.by).map(function (k) { var b = s.by[k]; return k + ': ' + b.ok + '/' + b.total + (b.missed.length ? ' missed ' + b.missed.join(',') : ''); }).join('\n');
+    }
     function render() {
       var s = tally();
+      if (s.all.done) { saved = { when: new Date().toLocaleString(), txt: text(s) }; try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {} }
       var weak = Object.keys(s.by).filter(function (k) { return s.by[k].missed.length && s.by[k].review; })
         .sort(function (a, b) { var x = s.by[a], y = s.by[b]; return x.ok / x.done - y.ok / y.done; });
       el.innerHTML = '<p><strong>Score: ' + s.all.ok + ' / ' + s.all.done + '</strong> answered (' + s.all.total + ' questions)</p>' +
         (weak.length ? '<p><strong>Fix these first:</strong> ' + weak.map(function (k) { return '<a href="' + s.by[k].review + '">' + k + '</a>'; }).join(' · ') + '</p>' : '') +
         '<div class="table-scroll"><table class="data"><tr><th>Topic</th><th>Right</th><th>Missed</th></tr>' +
         Object.keys(s.by).map(function (k) { var b = s.by[k]; return '<tr><td>' + k + '</td><td>' + b.ok + ' / ' + b.total + '</td><td>' + b.missed.join(', ') + (b.missed.length && b.review ? ' · <a href="' + b.review + '">review</a>' : '') + '</td></tr>'; }).join('') +
-        '</table></div><button class="btn ghost" type="button">Copy results</button>';
+        '</table></div><button class="btn ghost" type="button">Copy results</button>' +
+        (!s.all.done && saved ? '<p class="muted">Your last saved attempt (' + saved.when + '):</p><pre><code>' + saved.txt + '</code></pre>' : '');
       el.querySelector('button').addEventListener('click', function () {
-        var t = Object.keys(s.by).map(function (k) { var b = s.by[k]; return k + ': ' + b.ok + '/' + b.total + (b.missed.length ? ' missed ' + b.missed.join(',') : ''); }).join('\n');
-        var txt = 'Score ' + s.all.ok + '/' + s.all.done + '\n' + t;
-        try { navigator.clipboard.writeText(txt); } catch (e) {}
+        try { navigator.clipboard.writeText(text(s)); } catch (e) {}
         this.textContent = 'Copied';
       });
     }
