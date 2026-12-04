@@ -7,6 +7,9 @@
  * Numeric:         <div class="quiz numeric" data-answer="28"> <p class="q">…</p> <div class="why">…</div></div>
  *                  (optional data-tol="0.005": accept answers within ± tol, e.g. for 2-decimal rounding)
  *
+ * Text (hex):      <div class="quiz numeric text" data-answer="91f8|091f8"> — case, spaces and a leading 0x are ignored;
+ *                  list exact-format alternatives with |.
+ *
  * Quiz.mount(root) wires up every .quiz under root (called automatically on load).
  */
 (function (root) {
@@ -68,8 +71,10 @@
     var row = document.createElement('div');
     row.className = 'row';
     var input = document.createElement('input');
-    input.type = 'number';
+    var isText = box.classList.contains('text');
+    input.type = isText ? 'text' : 'number';
     input.step = 'any';
+    if (isText) { input.placeholder = 'hex'; input.autocomplete = 'off'; input.spellcheck = false; }
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Check';
     row.appendChild(input); row.appendChild(btn);
@@ -78,7 +83,10 @@
     function go() {
       if (input.value === '') return;
       var tol = Number(box.dataset.tol || 0);
-      verdict(box, Math.abs(Number(input.value) - Number(box.dataset.answer)) <= tol + 1e-9);
+      if (isText) {
+        var norm = function (s) { return String(s).toLowerCase().replace(/\s+/g, '').replace(/^0x/, ''); };
+        verdict(box, box.dataset.answer.split('|').some(function (a) { return norm(a) === norm(input.value); }));
+      } else verdict(box, Math.abs(Number(input.value) - Number(box.dataset.answer)) <= tol + 1e-9);
       input.disabled = true; btn.disabled = true;
     }
     btn.addEventListener('click', go);

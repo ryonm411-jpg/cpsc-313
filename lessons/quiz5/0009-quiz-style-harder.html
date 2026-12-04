@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz-style, Harder</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 9</div>
+  <h1>Quiz-style, Harder</h1>
+  <p class="subtitle">On Quizzes 3 and 4, the real questions were the R-set questions with new numbers, and one harder twist each. So these are harder variants of R5.2–R5.13 and I17.1, in PrairieLearn's formats: "exactly N correct" select-alls, dropdown matches, and hex boxes where the number of digits matters. 49 questions, about 50 minutes.</p>
+</header>
+
+<p><strong>How to take it:</strong> answer from memory, on paper first, as in ORCA. Hex boxes accept upper or lower case, with or without <code>0x</code>, but the <strong>number of digits must be right</strong>, as on PrairieLearn. Use the <a href="../../reference/0005-vm-cheatsheet.html">cheat sheet</a> only afterwards.</p>
+
+<div class="callout"><span class="label">Two answer-key corrections from your R5 paste</span><strong>R5.12:</strong> a mapping from a VPN to a PPN is found <strong>only in the TLB</strong>. A level-4 PTE stores only the PPN; the VPN is <em>where</em> the PTE sits, not something stored in it. <strong>R5.13:</strong> PTE → TLB is <strong>None of the above</strong>. Lessons 3 and 5 and the cheat sheet are now fixed to match.</div>
+
+<!-- ============ R5.2 ============ -->
+<section data-topic="R5.2 File-system structures" data-review="../quiz4/0010-fd-offsets-v6-and-ext2.html">
+<h2>R5.2 · Match the structure</h2>
+<p>Each box has the same dropdown: <em>soft link · hard link · directory · directory entry · inode · super block · block bitmap</em>.</p>
+<div class="quiz" data-id="1a" data-answer="4"><p class="q">1a Holds a file's size, its permissions and the addresses of its blocks.</p><ol class="opts"><li>soft link</li><li>hard link</li><li>directory</li><li>directory entry</li><li>inode</li><li>super block</li><li>block bitmap</li></ol><div class="why"><p>That's the inode: everything about the file except its name.</p></div></div>
+<div class="quiz" data-id="1b" data-answer="1"><p class="q">1b A second name for an existing file: a new mapping to the <em>same</em> inode number.</p><ol class="opts"><li>soft link</li><li>hard link</li><li>directory</li><li>directory entry</li><li>inode</li><li>super block</li><li>block bitmap</li></ol><div class="why"><p>A hard link is just another directory entry with the same inode number, and the inode's link count goes up. A soft link is a <em>separate file</em> whose contents are a path.</p></div></div>
+<div class="quiz" data-id="1c" data-answer="5"><p class="q">1c Records how many blocks and inodes the whole file system has, and how big a block is.</p><ol class="opts"><li>soft link</li><li>hard link</li><li>directory</li><li>directory entry</li><li>inode</li><li>super block</li><li>block bitmap</li></ol><div class="why"><p>The super block describes the whole file system, not one file.</p></div></div>
+<div class="quiz" data-id="1d" data-answer="6"><p class="q">1d In ext2, one bit per block saying whether it's free.</p><ol class="opts"><li>soft link</li><li>hard link</li><li>directory</li><li>directory entry</li><li>inode</li><li>super block</li><li>block bitmap</li></ol><div class="why"><p>ext2 uses bitmaps (one per block group); V6 used a free list instead.</p></div></div>
+</section>
+
+<!-- ============ R5.3 ============ -->
+<section data-topic="R5.3 V6 vs ext2" data-review="../quiz4/0010-fd-offsets-v6-and-ext2.html">
+<h2>R5.3 · V6 vs ext2</h2>
+<p>Same setup as R5.3: the same OS, identical files, <strong>identical disks</strong>. That last part means the hardware times (seek speed, rotation, transfer rate) are the same; only the <em>layout</em> differs.</p>
+<div class="quiz" data-id="2" data-answer="1,3"><p class="q">2 Select all that are always TRUE. <span class="muted">There are exactly 2 correct options.</span></p><ol class="opts"><li>Ext2 has a shorter rotational latency than V6.</li><li>Ext2 can store file names longer than V6 can.</li><li>V6 can store larger files than Ext2.</li><li>Ext2 likely needs fewer seeks on a large file.</li><li>V6 has faster seek times than Ext2.</li><li>Ext2 has faster block transfer times than V6.</li></ol><div class="why"><p>V6 names are at most 14 characters; ext2's are variable length, up to 255. Ext2 keeps a file's blocks together in a block group, so it needs fewer seeks. Rotation, seek <em>time</em> and transfer time are properties of the disk, and the disks are identical. Ext2 stores larger files, not V6.</p></div></div>
+</section>
+
+<!-- ============ R5.5 ============ -->
+<section data-topic="R5.5 Process basics" data-review="0001-processes-and-the-os.html">
+<h2>R5.5 · Process basics</h2>
+<div class="quiz" data-id="3" data-answer="0,3,6"><p class="q">3 Select all that are always TRUE. <span class="muted">There are exactly 3 correct options.</span></p><ol class="opts"><li>Fork creates an address space.</li><li>Exec creates a new address space.</li><li>ls run from a shell shares the shell's address space.</li><li>The OS sets the policy for how memory is shared.</li><li>All hardware has exactly two privilege levels.</li><li>Virtual memory is implemented exclusively in software.</li><li>Two processes can use the same VA for different data.</li><li>Every page of a process is always in physical memory.</li></ol><div class="why"><p><strong>True:</strong> fork makes a new process, so it makes a new address space (its page tables are created at once; only the physical copies wait for copy-on-write). The OS decides what is shared (policy), and the hardware enforces it (mechanism). Each process has its own page tables, so its VA 0x1000 can map somewhere different from another process's 0x1000.<br><strong>False:</strong> exec reuses the same process's address space. The shell forks first, and ls runs in the <em>child's</em> address space. x86 has 4 rings. VM needs hardware (MMU, TLB) <em>and</em> software (the OS), so neither "exclusively" is true. Pages can be swapped out.</p></div></div>
+</section>
+
+<!-- ============ R5.6 ============ -->
+<section data-topic="R5.6 What causes a trap" data-review="0001-processes-and-the-os.html">
+<h2>R5.6 · What causes a trap?</h2>
+<p>Read the stem carefully: it flips between "will always cause" and "is <em>not guaranteed</em> to cause".</p>
+<div class="quiz" data-id="4a" data-answer="0,2,3,4"><p class="q">4a Executed by a user process on the department Linux machines, which is <strong>not guaranteed</strong> to cause a trap into the OS? <span class="muted">There are exactly 4 correct options.</span></p><ol class="opts"><li>The process calls printf</li><li>The process calls write</li><li>A branch is mispredicted</li><li>A TLB miss on a valid page</li><li>The process calls malloc</li><li>It executes the halt instruction</li><li>It dereferences a NULL pointer</li></ol><div class="why"><p><strong>Not guaranteed:</strong> printf buffers its output and makes the write system call only when the buffer is flushed. malloc usually takes memory the heap already has and asks the OS only sometimes. A misprediction is handled inside the pipeline. On x86 the hardware walks the page tables on a TLB miss, and if the page is valid no fault happens.<br><strong>Always trap:</strong> write is a system call. halt is privileged, so a user process that tries it gets a protection fault. NULL is never mapped, so it page-faults.</p></div></div>
+<div class="quiz" data-id="4b" data-answer="0,2,3,6"><p class="q">4b Which <strong>will always</strong> cause a trap into the OS? <span class="muted">There are exactly 4 correct options.</span></p><ol class="opts"><li>The process calls fork</li><li>The process calls strlen</li><li>It reads a swapped-out page</li><li>It writes to a copy-on-write page</li><li>It causes the Carry flag to be set</li><li>It writes a line in another core's L1</li><li>The process calls dup2</li></ol><div class="why"><p>fork and dup2 are system calls. A swapped-out page has P = 0, so the access page-faults. A copy-on-write page is marked read-only, so the write faults (the OS then copies the page). strlen is ordinary library code. Flags are set by the ALU. Cache coherence is done by hardware (MSI/MESI).</p></div></div>
+</section>
+
+<!-- ============ R5.7 ============ -->
+<section data-topic="R5.7 Privileged operations" data-review="0001-processes-and-the-os.html">
+<h2>R5.7 · Privileged operations</h2>
+<div class="quiz" data-id="5" data-answer="0,1,3,4"><p class="q">5 Which can be done <strong>only</strong> in supervisor mode? <span class="muted">There are exactly 4 correct options.</span></p><ol class="opts"><li>Load a new value into CR3</li><li>Turn interrupts off</li><li>Execute a syscall instruction</li><li>Change the trap table</li><li>Modify a page table entry</li><li>Read its own stack pointer</li><li>Call fork to make a child</li></ol><div class="why"><p>The rule: anything that would let a program escape the OS's control is privileged. That covers changing its own page tables or CR3 (it could then map any memory), turning interrupts off (it could keep the CPU forever), and changing the trap table (it could run its own code in supervisor mode). The syscall instruction and fork are how a user program <em>asks</em> the OS, so they must be allowed in user mode.</p></div></div>
+</section>
+
+<!-- ============ R5.8 ============ -->
+<section data-topic="R5.8 Tracing fork" data-review="0007-fix-your-misses.html">
+<h2>R5.8 · Tracing fork</h2>
+<p>You missed three parts of R5.8 (you answered 1, 7, 4; the key was 0, 3, 2). Here are two harder versions: one with 3 iterations where the <em>child</em> prints, and one where the <em>parent</em> prints.</p>
+<pre><code>for (int i = 0; i &lt; 3; i++) {
+    pid = fork();
+    if (pid == 0)
+        printf("I am %d\n", i);
+}</code></pre>
+<div class="quiz" data-id="6a" data-answer="0"><p class="q">6a When a process executes the printf, is it a newly created process or a process that just called fork?</p><ol class="opts"><li>newly created process</li><li>process that just called fork</li></ol><div class="why"><p>pid == 0 only in the child, and the child prints right after it is born.</p></div></div>
+<div class="quiz numeric" data-id="6b" data-answer="0"><p class="q">6b What value of i does the first child process have when it begins execution?</p><div class="why"><p>It is copied during the first iteration, before i++ runs: i = 0.</p></div></div>
+<div class="quiz numeric" data-id="6c" data-answer="7"><p class="q">6c How many lines of output are produced?</p><div class="why"><p>fork is called 1 + 2 + 4 = 7 times, and the child side of each call prints once: 7.</p></div></div>
+<div class="quiz numeric" data-id="6d" data-answer="7"><p class="q">6d How many different processes produce output?</p><div class="why"><p>8 processes in the end. Every one except the original was born from a fork and printed once. Later it acts as a parent and prints nothing more. So 7.</p></div></div>
+
+<pre><code>for (int i = 0; i &lt; 3; i++) {
+    pid = fork();
+    if (pid != 0)
+        printf("I am %d\n", i);
+}</code></pre>
+<div class="quiz numeric" data-id="6e" data-answer="7"><p class="q">6e How many lines of output are produced?</p><div class="why"><p>Again 7 fork calls, and this time the parent side of each one prints: 7.</p></div></div>
+<div class="quiz numeric" data-id="6f" data-answer="4"><p class="q">6f How many different processes produce output?</p><div class="why"><p>A process prints only if it calls fork, which means it existed before the <strong>last</strong> iteration (i = 2). Before i = 2 there are 4 processes (1 → 2 → 4). The 4 children born at i = 2 never fork, so they never print. Answer 4. (In R5.8, with 2 iterations, the same logic gives 2.)</p></div></div>
+
+<pre><code>int x = 5;
+if (fork() == 0) {
+    x++;
+    execlp("echo", "echo", "hi", NULL);   /* succeeds */
+    x++;
+}
+printf("%d\n", x);</code></pre>
+<div class="quiz numeric" data-id="6g" data-answer="2"><p class="q">6g How many lines are printed in total, including echo's output?</p><div class="why"><p>The child does x++ in its own copy, then exec replaces it with echo, which prints "hi". Because exec doesn't return, the child never reaches the second x++ or the printf. The parent prints one line. Total: 2.</p></div></div>
+<div class="quiz numeric" data-id="6h" data-answer="5"><p class="q">6h What number does the parent print?</p><div class="why"><p>5. After fork, the child's x++ changes only the <em>child's</em> copy (copy-on-write gives it a private page). The parent's x is untouched.</p></div></div>
+</section>
+
+<!-- ============ R5.9 ============ -->
+<section data-topic="R5.9 TLB translations" data-review="0002-pages-and-the-tlb.html">
+<h2>R5.9 · TLB translations</h2>
+<p>A machine with a <strong>20-bit</strong> physical address space and <strong>4096-byte</strong> pages, running an OS with a 32-bit virtual address space. The TLB holds:</p>
+<div class="table-scroll"><table class="data">
+<tr><th>Virtual page number</th><th>Physical page number</th><th>Permissions</th><th>Mode</th></tr>
+<tr><td><code>0x3f2a1</code></td><td><code>0x0c</code></td><td>RW</td><td>user</td></tr>
+<tr><td><code>0x10000</code></td><td><code>0x7a</code></td><td>RX</td><td>supervisor</td></tr>
+<tr><td><code>0x3f2a2</code></td><td><code>0x41</code></td><td>R</td><td>user</td></tr>
+<tr><td><code>0x0badd</code></td><td><code>0x05</code></td><td>none</td><td>user</td></tr>
+<tr><td><code>0xc0ffe</code></td><td><code>0xe3</code></td><td>RWX</td><td>supervisor</td></tr>
+</table></div>
+<p>Virtual address <code>0x3f2a2e04</code>:</p>
+<div class="quiz numeric text" data-id="7a" data-answer="e04"><p class="q">7a OFFSET = 0x</p><div class="why"><p>4096 = 2<sup>12</sup> → 12 bits = the last 3 hex digits: <code>e04</code>.</p></div></div>
+<div class="quiz numeric text" data-id="7b" data-answer="41"><p class="q">7b PPN = 0x <span class="muted">(right number of digits for the physical address space)</span></p><div class="why"><p>VPN = <code>0x3f2a2</code> (watch out for the row just above it, 0x3f2a1). PPN = 20 − 12 = 8 bits = 2 hex digits: <code>41</code>.</p></div></div>
+<div class="quiz numeric text" data-id="7c" data-answer="41e04"><p class="q">7c PA = 0x</p><div class="why"><p>PPN then the offset: <code>41</code> + <code>e04</code> = <code>41e04</code>, which is 5 digits for 20 bits.</p></div></div>
+<div class="quiz" data-id="7d" data-answer="1,2"><p class="q">7d Which produce a fault on <code>0x3f2a2e04</code>? Select all.</p><ol class="opts"><li>a read request from the operating system</li><li>a write request from the operating system</li><li>an execute request from a user process</li><li>a read request from a user process</li></ol><div class="why"><p>It's a user page with R only. Everyone, the OS included, may read it. Write and execute fault for everyone.</p></div></div>
+<p>Virtual address <code>0x10000ab0</code>:</p>
+<div class="quiz numeric text" data-id="7e" data-answer="7aab0"><p class="q">7e PA = 0x</p><div class="why"><p>VPN <code>0x10000</code> → PPN <code>7a</code>; offset <code>ab0</code>. PA = <code>7aab0</code>.</p></div></div>
+<div class="quiz" data-id="7f" data-answer="0,2"><p class="q">7f Which produce a fault on <code>0x10000ab0</code>? Select all.</p><ol class="opts"><li>a read request from a user process</li><li>a read request from the operating system</li><li>a write request from the operating system</li><li>an execute request from the operating system</li></ol><div class="why"><p>It's a supervisor page, so a user process faults on <em>anything</em>. The OS can read and execute it (RX), but no W means even the OS faults on a write.</p></div></div>
+<div class="quiz" data-id="7g" data-answer="2"><p class="q">7g The OS reads virtual address <code>0x0badd010</code>. What happens?</p><ol class="opts"><li>TLB hit; the read completes</li><li>TLB miss; walk the page tables</li><li>TLB hit; a fault, even for the OS</li><li>TLB hit; it completes for the OS only</li></ol><div class="why"><p>VPN <code>0x0badd</code> is in the TLB, but its permissions are <strong>none</strong>, so every access faults, from the OS as well.</p></div></div>
+<div class="quiz" data-id="7h" data-answer="1"><p class="q">7h A user process reads <code>0x3f2a3000</code>. What happens first?</p><ol class="opts"><li>TLB hit; the read completes</li><li>TLB miss; walk the page tables</li><li>TLB hit; a protection fault occurs</li><li>A segfault, before the TLB is used</li></ol><div class="why"><p>VPN <code>0x3f2a3</code> isn't in the table (0x3f2a1 and 0x3f2a2 are). So it's a TLB miss: the hardware walks the page tables, and only if the PTE is invalid does it fault.</p></div></div>
+
+<p><strong>Harder: a page size that doesn't split on a hex digit.</strong> 32-bit VA, <strong>24-bit</strong> PA, <strong>16 KB</strong> pages. The TLB maps VPN <code>0x2b7c1</code> → PPN <code>0x3e9</code> (RW, user).</p>
+<div class="quiz numeric text" data-id="7i" data-answer="fa5a5c"><p class="q">7i What is the PA of virtual address <code>0xadf05a5c</code>? PA = 0x</p><div class="why"><p>16 KB = 2<sup>14</sup> → the offset is 14 bits, 3½ hex digits, so you can't just copy digits. Work in binary: <code>0xadf05a5c</code> &gt;&gt; 14 = <code>0x2b7c1</code> (the VPN, which matches), and the low 14 bits = <code>0x1a5c</code>. PA = PPN × 2<sup>14</sup> + offset = <code>0x3e9</code> &lt;&lt; 14 | <code>0x1a5c</code> = <code>0xfa5a5c</code> (6 hex digits for 24 bits). Notice the low digits <code>a5c</code> stay the same, but the digit where the PPN and the offset meet changes.</p></div></div>
+</section>
+
+<!-- ============ R5.10 ============ -->
+<section data-topic="R5.10 Page-table bits and levels" data-review="0003-multi-level-page-tables.html">
+<h2>R5.10 · Page-table bits and levels</h2>
+<p>A CPU uses 64-bit virtual addresses and <strong>1024-byte</strong> pages. PTEs are <strong>8 bytes</strong> long, and the high-order <strong>12</strong> bits of the virtual address are unused. No space in the page tables is wasted.</p>
+<div class="quiz numeric" data-id="8a" data-answer="128"><p class="q">8a How many PTEs does each page table contain?</p><div class="why"><p>1024 ÷ 8 = 128.</p></div></div>
+<div class="quiz numeric" data-id="8b" data-answer="6"><p class="q">8b How many levels of page tables does this CPU have?</p><div class="why"><p>128 = 2<sup>7</sup> → 7 bits per level. VPN = 64 − 12 − 10 = 42. Levels = 42 ÷ 7 = 6. <strong>Divide</strong> VPN bits by bits per level (in R5.10 you multiplied and got 200).</p></div></div>
+<p>Intel's 5-level paging: <strong>57-bit</strong> virtual addresses, 4096-byte pages, 8-byte PTEs.</p>
+<div class="quiz numeric" data-id="8c" data-answer="5"><p class="q">8c How many levels?</p><div class="why"><p>512 PTEs → 9 bits. VPN = 57 − 12 = 45. 45 ÷ 9 = 5.</p></div></div>
+<p>64-bit VA with the top 9 bits unused, <strong>2048-byte</strong> pages, <strong>32-byte</strong> PTEs (here space <em>is</em> wasted: the top table is only partly used).</p>
+<div class="quiz numeric" data-id="8d" data-answer="8"><p class="q">8d How many levels?</p><div class="why"><p>2048 ÷ 32 = 64 → 6 bits per level. VPN = 64 − 9 − 11 = 44. 44 ÷ 6 = 7.33 → round <strong>up</strong> to 8.</p></div></div>
+</section>
+
+<!-- ============ R5.11 ============ -->
+<section data-topic="R5.11 Max virtual pages" data-review="0003-multi-level-page-tables.html">
+<h2>R5.11 · Multi-level page tables</h2>
+<div class="quiz numeric" data-id="9a" data-answer="2097152"><p class="q">9a An architecture supports virtual addresses of at most 30 bits. One implementation uses 3-level page tables. Pages are 256 bytes, PTEs are 2 bytes, and each PTE needs 6 bits of metadata. What is the maximum number of virtual pages in an address space?</p><div class="why"><p>256 ÷ 2 = 128 → 7 bits; 3 levels → 21 bits. The address allows 30 − 8 = 22. Take the smaller, 21: 2<sup>21</sup> = 2,097,152. The metadata bits are a distractor.</p></div></div>
+<div class="quiz numeric" data-id="9b" data-answer="256"><p class="q">9b At most 20-bit virtual addresses, 2-level page tables, 4096-byte pages, 4-byte PTEs, 12 bits of metadata. Maximum virtual pages?</p><div class="why"><p>The tables could index 10 + 10 = 20 bits, but the address leaves only 20 − 12 = 8 VPN bits. 2<sup>8</sup> = 256. Here the address width is the limit.</p></div></div>
+<div class="quiz numeric" data-id="9c" data-answer="1048576"><p class="q">9c <span class="tag">stretch</span> R5.11's own numbers: 512-byte pages, 2-byte PTEs, 5 bits of metadata per PTE. If every bit that isn't metadata holds the PPN, how many bytes of physical memory can these PTEs address?</p><div class="why"><p>This is where the metadata <em>does</em> matter. 16 − 5 = 11 PPN bits → 2<sup>11</sup> physical pages × 512 bytes = 2<sup>20</sup> = 1,048,576 bytes.</p></div></div>
+</section>
+
+<!-- ============ R5.12 ============ -->
+<section data-topic="R5.12 VM metadata (x86-64)" data-review="0003-multi-level-page-tables.html">
+<h2>R5.12 · VM metadata</h2>
+<p>On an x86-64 running Linux, where will you find each piece of information? Select all possible.</p>
+<div class="quiz" data-id="10a" data-answer="5"><p class="q">10a A mapping from a VPN to a PPN</p><ol class="opts"><li>the disk</li><li>a level 4 PTE</li><li>a PTE from a level less than 4</li><li>the CR3 register</li><li>in the process's address space</li><li>the tlb</li><li>none of these</li></ol><div class="why"><p>Course key: only the TLB, because it is the only place that stores the VPN and the PPN together.</p></div></div>
+<div class="quiz" data-id="10b" data-answer="4"><p class="q">10b A process's heap</p><ol class="opts"><li>the disk</li><li>a level 4 PTE</li><li>a PTE from a level less than 4</li><li>the CR3 register</li><li>in the process's address space</li><li>the tlb</li><li>none of these</li></ol><div class="why"><p>Like the stack in R5.12: the heap (malloc'd memory) is part of the process's address space.</p></div></div>
+<div class="quiz" data-id="10c" data-answer="2"><p class="q">10c The physical page number of an L2 page table</p><ol class="opts"><li>the disk</li><li>a level 4 PTE</li><li>a PTE from a level less than 4</li><li>the CR3 register</li><li>in the process's address space</li><li>the tlb</li><li>none of these</li></ol><div class="why"><p>An L1 PTE points to the L2 table, and 1 &lt; 4.</p></div></div>
+<div class="quiz" data-id="10d" data-answer="3"><p class="q">10d The physical address of the L1 page table</p><ol class="opts"><li>the disk</li><li>a level 4 PTE</li><li>a PTE from a level less than 4</li><li>the CR3 register</li><li>in the process's address space</li><li>the tlb</li><li>none of these</li></ol><div class="why"><p>CR3, and it is a <em>physical</em> address (otherwise you'd need a translation to find the translation).</p></div></div>
+<div class="quiz" data-id="10e" data-answer="0"><p class="q">10e The contents of a page that was swapped out</p><ol class="opts"><li>the disk</li><li>a level 4 PTE</li><li>a PTE from a level less than 4</li><li>the CR3 register</li><li>in the process's address space</li><li>the tlb</li><li>none of these</li></ol><div class="why"><p>Swapped out means written to disk, with its PTE marked not present.</p></div></div>
+</section>
+
+<!-- ============ R5.13 ============ -->
+<section data-topic="R5.13 FS ↔ VM similarities" data-review="0003-multi-level-page-tables.html">
+<h2>R5.13 · Similarities between file systems and VM</h2>
+<p>The real dropdown: <em>mapping a file offset to an LBN · evicting a block from the buffer cache · reading a block from disk · looking up a PBN in a file index · None of the above</em>.</p>
+<div class="quiz" data-id="11a" data-answer="0"><p class="q">11a Splitting a virtual address into a VPN and an offset</p><ol class="opts"><li>mapping a file offset to an LBN</li><li>evicting a block from the buffer cache</li><li>reading a block from disk</li><li>looking up a PBN in a file index</li><li>None of the above</li></ol><div class="why"><p>Both divide by the page or block size: offset ÷ B = LBN, and VA ÷ page = VPN. No lookup happens yet.</p></div></div>
+<div class="quiz" data-id="11b" data-answer="3"><p class="q">11b Walking the page tables from CR3 to find a PPN</p><ol class="opts"><li>mapping a file offset to an LBN</li><li>evicting a block from the buffer cache</li><li>reading a block from disk</li><li>looking up a PBN in a file index</li><li>None of the above</li></ol><div class="why"><p>CR3 → tables → PPN is the same as inode → indirect blocks → PBN.</p></div></div>
+<div class="quiz" data-id="11c" data-answer="1"><p class="q">11c Writing a dirty page out to swap to free a frame</p><ol class="opts"><li>mapping a file offset to an LBN</li><li>evicting a block from the buffer cache</li><li>reading a block from disk</li><li>looking up a PBN in a file index</li><li>None of the above</li></ol><div class="why"><p>Memory is acting as a cache, and you're kicking something out of it to make room.</p></div></div>
+<div class="quiz" data-id="11d" data-answer="4"><p class="q">11d Writing data from a PTE into the TLB</p><ol class="opts"><li>mapping a file offset to an LBN</li><li>evicting a block from the buffer cache</li><li>reading a block from disk</li><li>looking up a PBN in a file index</li><li>None of the above</li></ol><div class="why"><p>The R5.13 key: None of the above. No option is "caching a translation".</p></div></div>
+<div class="quiz" data-id="11e" data-answer="2"><p class="q">11e A page fault that loads a page back from swap and marks its PTE present</p><ol class="opts"><li>mapping a file offset to an LBN</li><li>evicting a block from the buffer cache</li><li>reading a block from disk</li><li>looking up a PBN in a file index</li><li>None of the above</li></ol><div class="why"><p>Disk → memory: reading a block from disk.</p></div></div>
+</section>
+
+<!-- ============ I17.1 ============ -->
+<section data-topic="I17.1 Cache hit expression" data-review="../quiz3/0015-arrays-and-addresses-from-scratch.html">
+<h2>I17.1 · Cache hit expression</h2>
+<div class="quiz" data-id="12a" data-answer="1"><p class="q">12a A <strong>2-way</strong> set-associative 4096-byte cache with 64-byte lines. For one way of the set that address A picks, with valid bit V and tag T, which expression is nonzero exactly on a hit in that way?</p><ol class="opts"><li>V &amp;&amp; ((A &gt;&gt; 12) == T)</li><li>V &amp;&amp; ((A &gt;&gt; 11) == T)</li><li>V &amp;&amp; ((A &gt;&gt; 6) == T)</li><li>V || ((A &gt;&gt; 11) == T)</li></ol><div class="why"><p>64 lines ÷ 2 ways = 32 sets → 5 index bits; 64-byte lines → 6 offset bits. Tag = A &gt;&gt; (5 + 6) = A &gt;&gt; 11. For set-associative caches the shift is <em>not</em> log₂(cache size): that shortcut only works for direct-mapped caches.</p></div></div>
+<div class="quiz" data-id="12b" data-answer="0"><p class="q">12b A direct-mapped 8 KB cache with 32-byte lines. Which expression is nonzero exactly on a hit?</p><ol class="opts"><li>V &amp;&amp; ((A &gt;&gt; 13) == T)</li><li>V &amp;&amp; ((A &gt;&gt; 5) == T)</li><li>V || ((A &gt;&gt; 13) == T)</li><li>V &amp;&amp; ((A &gt;&gt; 8) == T)</li></ol><div class="why"><p>256 lines → 8 index bits + 5 offset bits = 13 = log₂ 8192. A hit needs valid <strong>and</strong> a tag match.</p></div></div>
+</section>
+
+<!-- ============ Slide 5.5 extras ============ -->
+<section data-topic="Slide 5.3–5.5 counting" data-review="0004-faults-and-the-slides.html">
+<h2>Slides 5.3–5.5 · Counting</h2>
+<div class="quiz numeric" data-id="13a" data-answer="3"><p class="q">13a 4096-byte pages. An array of 2000 <code>int</code>s starts at address <code>0x1800</code> (not on a page boundary), and none of it is in memory. You read every element once. How many page faults?</p><div class="why"><p>Bytes 0x1800 = 6144 to 6144 + 8000 − 1 = 14143. Pages ⌊6144/4096⌋ = 1 to ⌊14143/4096⌋ = 3: pages 1, 2, 3 = 3 faults. (Dividing 8000 ÷ 4096 = 1.95 → 2 would be wrong: a start that isn't aligned can add a page.)</p></div></div>
+<div class="quiz numeric" data-id="13b" data-answer="30"><p class="q">13b x86-64. A <em>whole</em> L3 page table reaches 2<sup>n</sup> bytes. n = ?</p><div class="why"><p>One L3 entry reaches 2<sup>21</sup> (an entire L4 table). The whole table has 512 = 2<sup>9</sup> entries: 21 + 9 = 30. (You missed "one L2 PTE = 2<sup>30</sup>" in Lesson 8. Same number, different question. Write out the ladder: entry L4 12, L3 21, L2 30, L1 39.)</p></div></div>
+<div class="quiz numeric" data-id="13c" data-answer="39"><p class="q">13c x86-64. <em>One</em> L1 PTE reaches 2<sup>n</sup> bytes. n = ?</p><div class="why"><p>One L1 entry points to a whole L2 table, and a whole L2 table reaches 2<sup>39</sup>.</p></div></div>
+<div class="quiz numeric" data-id="13d" data-answer="15"><p class="q">13d 64 GB of DRAM, <strong>2 MB</strong> pages. How many PPN bits?</p><div class="why"><p>64 GB = 2<sup>6</sup>·2<sup>30</sup> = 2<sup>36</sup>. 2 MB = 2<sup>1</sup>·2<sup>20</sup> = 2<sup>21</sup>. 36 − 21 = 15.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p>If a topic in "Fix these first" still has a miss, use the matching endless drill below until you get <strong>3 in a row</strong>. Then paste your results here (<strong>Copy results</strong>).</p>
+
+<h2>Endless variants</h2>
+<p>New numbers every time, in the same formats as R5.8–R5.11.</p>
+<h3>R5.9 TLB translation</h3><div id="d-tr"></div>
+<h3>R5.8 fork loop</h3><div id="d-fork"></div>
+<h3>R5.10 / R5.11 levels and max pages</h3><div id="d-lv"></div>
+
+<p class="cite">Primary source: the R5 practice set on PrairieLearn (redo it with new variants; it is the closest thing to the quiz) and slides 5.1–5.5. Background: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-smalltables.pdf">OSTEP ch. 20</a> (multi-level tables), <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-api.pdf">ch. 5</a> (fork/exec).</p>
+<p class="ask">If any explanation doesn't make sense, or you disagree with a key, ask me in the terminal. Some of these twists aren't confirmed by the course, so tell me if PrairieLearn says otherwise.</p>
+
+<nav class="lesson-nav"><a href="0008-final-pass.html">← Lesson 8: Final pass</a><a href="index.html">Quiz 5 plan →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+Score.mount(document.getElementById('score'));
+VM.translate(document.getElementById('d-tr'));
+VM.fork(document.getElementById('d-fork'));
+VM.levels(document.getElementById('d-lv'));
+</script>
+</body>
+</html>

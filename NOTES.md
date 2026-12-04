@@ -76,3 +76,10 @@
 ## 2026-12-03 (later) — Lesson 6 full run 24/28; final pass
 - Misses: Q20 fork+break (3 vs 4), Q25 execve, Q27 8 GB → PPN (26 vs 21), Q28 double indirect count (9 = bits vs 262,144). Everything else right.
 - Built quiz5/0008-final-pass.html (15 Qs: A = fresh variants of the 4 misses, B = spaced re-test of the 2026-12-02 misses) and reference/0005-vm-cheatsheet.html. Started learning-records/ (0001). Answers checked by hand: A1 5, A2 4 (parent-breaks chain), A5 18, A6 17, A7 1048576, A8 2097152, B1 3, B2 3, B3 4, B4 65536, B5 12, B6 30.
+
+## 2026-12-03 (evening) — R5 attempt pasted; Lesson 8 13/16; built Lesson 9
+- The student did R5 on PrairieLearn (with another AI explaining). PL KEYS LEARNED: R5.12 "mapping VPN→PPN" = the tlb ONLY (not L4 PTE); stack = process's address space. R5.13 real options: mapping a file offset to an LBN / evicting a block from the buffer cache / reading a block from disk / looking up a PBN in a file index / None of the above; PTE→TLB = None. R5.5 extra statements: two privilege levels F, ls shares shell AS F, OS implements sharing policy T. R5.6 "not guaranteed" variant: stall, write to other core's L1, Sign flag, Overflow flag. R5.3 variant: only "ext2 stores larger files" (transfer time/seeks reversed are F). R5.10: 64-bit, 512 B, 16 B PTE, 5 unused → 32 PTEs, 10 levels.
+- Their R5 misses: R5.5 (picked "all VAs can be mapped"), R5.8 (1/7/4 vs 0/3/2), R5.10 levels (multiplied → 200), R5.12 stack, R5.13 PTE→TLB, R5.6 partial.
+- Lesson 8: 13/16, missed A3 (exec output), B6 (one L2 PTE = 30), B8 (privileged: CR3 + interrupts).
+- Fixed 0003 + 0005 (D6 → TLB only; D9–D12 real options) + cheat sheet. quiz.js gained a "numeric text" hex mode (exact digits, | alternatives).
+- Built quiz5/0009-quiz-style-harder.html (49 Qs mirroring R5.2–R5.13 + I17.1 + slides; drills VM.translate/fork/levels). Checked: fork 3-iter child 7/7, parent 7/4; 16 KB VA 0xadf05a5c → PA fa5a5c; unaligned array 3 faults; levels 6/5/8. UNCONFIRMED twists: halt in user mode traps, printf/malloc not guaranteed, PPN-bits-from-metadata stretch.

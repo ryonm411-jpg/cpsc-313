@@ -38,7 +38,9 @@
 <tr><td>reach of one entry</td><td>L4 entry 2<sup>12</sup> · L3 entry 2<sup>21</sup> · L2 entry 2<sup>30</sup> · L1 entry 2<sup>39</sup></td></tr>
 <tr><td>reach of a whole table</td><td>9 bits more than one of its entries: L4 table 2<sup>21</sup> · L3 table 2<sup>30</sup> · L2 table 2<sup>39</sup> · L1 table 2<sup>48</sup></td></tr>
 <tr><td>who holds a table's PPN</td><td>an entry one level up (L1's is in CR3). An L4 PTE holds a data page's PPN</td></tr>
+<tr><td>a VPN → PPN <em>mapping</em></td><td><strong>only the TLB</strong> (R5.12 key). A PTE stores only the PPN; the VPN just says where the PTE sits</td></tr>
 <tr><td>file-system twin</td><td>CR3 ≈ inode · page tables ≈ indirect blocks · VPN ≈ LBN · PPN ≈ PBN</td></tr>
+<tr><td>R5.13 dropdown</td><td>VA → VPN + offset ≈ file offset → LBN · VA → PA ≈ looking up a PBN in a file index · swap out ≈ evicting from the buffer cache · swap in ≈ reading a block from disk · PTE → TLB ≈ <strong>None of the above</strong></td></tr>
 </table>
 
 <h2>Faults</h2>
