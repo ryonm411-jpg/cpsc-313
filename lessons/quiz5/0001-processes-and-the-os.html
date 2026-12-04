@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processes and the OS</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 1</div>
+  <h1>Processes, the OS, and Traps</h1>
+  <p class="subtitle">From zero. What a process is, why the operating system is special, when it gets to run, and what fork does. This covers R5.5–R5.8.</p>
+</header>
+
+<p><strong>Your win for today:</strong> answer "does this trap?", "is this supervisor-only?" and "how many lines does this fork loop print?" without guessing. It takes about 25 minutes. Read each section once, then answer its questions <em>without scrolling back up</em>. Having to remember is what makes it stick.</p>
+
+<h2>1 · Five words you need</h2>
+<div class="table-scroll"><table class="data">
+<tr><th>Word</th><th>Plain meaning</th></tr>
+<tr><td><strong>Program</strong></td><td>A file on disk full of instructions. It does nothing by itself.</td></tr>
+<tr><td><strong>Process</strong></td><td>A program <em>that is running</em>: its instructions plus its registers (PC, %rsp …), its memory, and its open files. Run the same program twice and you have two processes.<sup class="ref"><a href="#s1">1</a></sup></td></tr>
+<tr><td><strong>Address space</strong></td><td>The range of memory addresses a process can use, and what is at them: code, global data, heap, stack. Every process gets its <em>own</em> address space, all starting at 0.<sup class="ref"><a href="#s3">3</a></sup></td></tr>
+<tr><td><strong>Virtual memory</strong></td><td>The trick that makes this work. The addresses a process uses are <em>virtual</em>. Hardware and the OS translate each one to a real (<em>physical</em>) address in RAM on every access.</td></tr>
+<tr><td><strong>Process isolation</strong></td><td>One process can't read or write another process's memory, or the OS's. It holds because a process can only name <em>virtual</em> addresses, and the OS controls where those lead.</td></tr>
+</table></div>
+<div class="callout key"><span class="label">The one idea</span>
+Two processes can both use address <code>0x1000</code> and never collide, because each one's <code>0x1000</code> is translated to a <em>different</em> physical place. A process can't even <em>name</em> memory that isn't mapped into its address space. That is how virtual memory gives isolation.</div>
+<div class="callout"><span class="label">Two consequences quizzes like</span>
+<strong>The virtual address space can be bigger than physical memory.</strong> A 64-bit machine with 16 GB of RAM still gives each process a huge virtual range. Pages that don't fit in RAM can sit on disk.<br>
+<strong>Not every virtual address is mapped.</strong> Most of that range is empty. Touching an unmapped address is an error the OS catches (a <em>segmentation fault</em>).<br>
+<strong>VM is hardware <em>and</em> software.</strong> The hardware translates each address; the OS sets up the tables it uses and handles the faults.</div>
+
+<div class="quiz" data-answer="1,3"><p class="q">Select all that are always true.</p><ol class="opts">
+<li>Every virtual address has a physical address</li>
+<li>Virtual space can be larger than physical RAM</li>
+<li>Virtual memory is implemented only by hardware</li>
+<li>Two processes may both use virtual address 0x400</li>
+</ol><div class="why"><p>Most virtual addresses are unmapped, so the first is false. VM needs the OS too (it builds the page tables and handles faults), so the third is false. Each process has its own address space, so two processes can use the same virtual address and reach different physical memory.</p></div></div>
+
+<h2>2 · Why the OS is special: supervisor mode</h2>
+<p>The OS is a program too, but the CPU treats it differently. The CPU has a <strong>mode bit</strong>. In <strong>supervisor mode</strong> (also called kernel mode, or privileged mode) every instruction is allowed. In <strong>user mode</strong>, the mode ordinary programs run in, some instructions are forbidden. If a user program tries one, the CPU refuses and hands control to the OS instead.<sup class="ref"><a href="#s2">2</a></sup></p>
+<p><strong>The test:</strong> an instruction is privileged if a user program could use it to <em>break isolation or take over the machine</em>.</p>
+<div class="table-scroll"><table class="data">
+<tr><th>Supervisor mode only</th><th>Anyone can do it</th></tr>
+<tr><td>Disable interrupts (the program could then never be stopped)<br>Halt the processor<br>Change the trap (interrupt) table: where the CPU jumps on a trap<br>Change the page tables, or the register that points at them (CR3 on x86)<br>Talk to devices (disk, network) directly<br>Switch from user mode to supervisor mode</td><td>Arithmetic, comparisons, setting condition codes<br>Loads and stores to its <em>own</em> mapped memory<br>Jumps, calls, returns<br>Asking the OS for a service (a system call)</td></tr>
+</table></div>
+<div class="callout"><span class="label">Why "halt" is privileged</span>In y86, <code>halt</code> was fine because there was only one program. On a real machine, one process halting the CPU would stop every other process. So it's supervisor-only.</div>
+
+<div class="quiz" data-answer="0,2,3"><p class="q">Which can only be done in supervisor mode? Select all that apply.</p><ol class="opts">
+<li>Point CR3 at a new page table</li>
+<li>Subtract two numbers in registers</li>
+<li>Turn interrupts off for a while</li>
+<li>Edit an entry of the trap table</li>
+</ol><div class="why"><p>Subtracting can't hurt anyone else. The other three would let a program escape the OS: change its own memory mappings, never be interrupted, or make traps jump into its own code.</p></div></div>
+
+<h2>3 · When does the OS get to run? Only on a trap</h2>
+<p>While your program runs, the OS is <em>not</em> running. The CPU is busy with your instructions. The OS gets control back only when something <strong>forces a jump into the OS</strong>. The CPU switches to supervisor mode and jumps to an address from the trap table, which the OS filled in at boot. A user program can't choose where in the OS it lands.<sup class="ref"><a href="#s2">2</a></sup></p>
+<div class="table-scroll"><table class="data">
+<tr><th>Kind</th><th>Caused by</th><th>Examples</th></tr>
+<tr><td><strong>System call</strong> (a deliberate trap)</td><td>The program asks the OS for something it can't do itself</td><td><code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>fork</code>, <code>execve</code>, <code>pipe</code></td></tr>
+<tr><td><strong>Exception</strong> (a fault)</td><td>The current instruction went wrong</td><td>Integer divide by 0; a load/store whose page-table entry is invalid (a <em>page fault</em>); a user program running a privileged instruction</td></tr>
+<tr><td><strong>Interrupt</strong></td><td>A device, not the program</td><td>The timer going off (this is how the OS takes the CPU back from a program that never makes a system call); a disk finishing a read</td></tr>
+</table></div>
+<div class="callout key"><span class="label">What does NOT trap</span>
+Anything the hardware handles alone: a pipeline stall, a branch mispredict, a cache miss, a TLB hit, setting the overflow flag (x86 just sets the flag and carries on), an ordinary function call. These are invisible to the OS.</div>
+<div class="callout"><span class="label">Careful with library calls</span>
+<code>open</code> and <code>close</code> are system calls: always a trap. <code>printf</code> or <code>fwrite</code> are library functions that write into a buffer in your own memory, and only sometimes call <code>write</code>. So they don't <em>always</em> trap.</div>
+
+<div class="quiz" data-answer="0,3,4,5"><p class="q">A user process on a Linux machine does each of these. Which always cause a trap into the OS?</p><ol class="opts">
+<li>Calls read on a file descriptor</li>
+<li>Misses in the L1 data cache</li>
+<li>Sets the carry flag on an add</li>
+<li>Divides an integer by zero</li>
+<li>Uses a page whose PTE is invalid</li>
+<li>Calls write on a descriptor</li>
+</ol><div class="why"><p>read and write are system calls. Divide by zero is an exception. An invalid PTE is a page fault, which the OS must handle (maybe by loading the page from disk, maybe by killing the process). A cache miss and a flag being set are handled entirely by the hardware.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">A program runs <code>while(1) { x++; }</code> and never makes a system call. How does the OS ever get the CPU back?</p><ol class="opts">
+<li>The compiler inserts a call</li>
+<li>The OS checks it on each add</li>
+<li>A timer interrupt goes off</li>
+<li>It never gets it back again</li>
+</ol><div class="why"><p>The OS sets a hardware timer before it starts a process. When the timer fires, the CPU traps into the OS, which can then run someone else. That's why "disable interrupts" must be privileged: otherwise this loop could switch the timer off.</p></div></div>
+
+<h2>4 · fork and exec</h2>
+<p><strong><code>fork()</code></strong> makes a new process that is an almost exact copy of the caller: a <strong>new address space</strong> holding a copy of the same memory, the same variables with the same values, and copies of the open file descriptors. Both processes then carry on from the line right after <code>fork</code>. The only difference is what fork returns:<sup class="ref"><a href="#s4">4</a></sup></p>
+<ul>
+<li>In the <strong>parent</strong> (the process that called fork): the child's process ID, a number &gt; 0.</li>
+<li>In the <strong>child</strong> (the new process): <strong>0</strong>.</li>
+</ul>
+<p><strong><code>execve()</code></strong> does not make a new process. It throws away the current program's code and data and loads a different program <em>into the same process</em> (same process ID, same open files). If it works, it never returns. Shells use fork, then exec in the child.<sup class="ref"><a href="#s4">4</a></sup></p>
+<div class="callout"><span class="label">Course wording (confirmed by slides 5.1)</span>R5.5 asks whether "fork creates an address space": <strong>yes</strong>, the child gets its own. "Exec creates a new address space": <strong>no</strong>. Slide 5.1's picture shows the same process and the same MMU, and says "on execve, the OS <em>changes the contents</em> of these areas".<br>
+Slide 5.1 also hints that fork's copy "happening instantly" is a lie. Slide 5.5 explains it with <strong>copy-on-write</strong>: the child shares the parent's pages, marked read-only, and a page is only copied when one of them writes to it (<a href="0004-faults-and-the-slides.html">Lesson 4</a>).</div>
+
+<h3>How to trace a fork loop</h3>
+<pre><code>for (int i = 0; i &lt; 2; i++) {
+    pid = fork();
+    if (pid != 0)
+        printf("I am %d\n", i);
+}</code></pre>
+<ol class="steps">
+<li><strong>i = 0.</strong> The original process P forks. Child A is born with its own copy of <code>i</code>, which is <strong>0</strong>. In P, pid ≠ 0, so P prints "I am 0". In A, pid = 0, so A prints nothing.</li>
+<li>Both P and A do <code>i++</code>, so i = 1 in each.</li>
+<li><strong>i = 1.</strong> P forks child B and prints "I am 1". A forks child C and prints "I am 1". B and C print nothing.</li>
+<li>Everyone does i++ → 2, and the loop ends. 4 processes in all.</li>
+</ol>
+<p>Result: <strong>3 lines</strong>, printed by <strong>2 processes</strong> (P and A). Each one printed right after <em>it</em> called fork, so the printer is always "the process that just called fork", never the new one. The first child starts life with <strong>i = 0</strong>.</p>
+<div class="callout key"><span class="label">Shortcuts</span>
+A loop of n forks ends with <strong>2<sup>n</sup></strong> processes, and fork is called <strong>2<sup>n</sup> − 1</strong> times.<br>
+<code>if (pid != 0)</code> prints once per fork call: 2<sup>n</sup> − 1 lines. <code>if (pid == 0)</code> does too, but by the children. No <code>if</code> means both sides print: 2 × (2<sup>n</sup> − 1).</div>
+
+<div class="quiz numeric" data-answer="7"><p class="q">Same loop, but <code>i &lt; 3</code>, still printing when <code>pid != 0</code>. How many lines are printed?</p><div class="why"><p>fork is called 1 + 2 + 4 = 7 times, and each call prints one line on the parent side.</p></div></div>
+<div class="quiz numeric" data-answer="4"><p class="q">For that <code>i &lt; 3</code> loop, how many <em>different</em> processes print?</p><div class="why"><p>There are 8 processes. A process prints only if it calls fork at least once. The four created on the last pass (i = 2) never fork, so they never print: 8 − 4 = 4.</p></div></div>
+<div class="quiz numeric" data-answer="6"><p class="q">The <code>i &lt; 2</code> loop with no <code>if</code>: every process prints right after fork returns. How many lines?</p><div class="why"><p>3 fork calls, and each returns twice (parent and child), so 6 lines.</p></div></div>
+
+<h3>Random drill: fork loops</h3>
+<p>Repeat until you get three in a row.</p>
+<div id="d-fork"></div>
+
+<h2>5 · Check yourself from memory</h2>
+<p>Close this tab, then on paper answer: (1) why must "change the page table" be privileged? (2) name three ways the OS gets control back; (3) what does fork return in the child? Then come back and compare with sections 2–4.</p>
+
+<h2>Read next</h2>
+<p class="cite">Primary source: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf">OSTEP ch. 6, "Limited Direct Execution"</a>. A short, clear read on user vs kernel mode, traps and the timer interrupt. It matches sections 2–3 above.</p>
+<ol class="cite" style="list-style:none;padding:0">
+<li id="s1">[1] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-intro.pdf">OSTEP ch. 4, The Abstraction: The Process</a></li>
+<li id="s2">[2] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf">OSTEP ch. 6, Limited Direct Execution</a></li>
+<li id="s3">[3] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-intro.pdf">OSTEP ch. 13, The Abstraction: Address Spaces</a></li>
+<li id="s4">[4] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-api.pdf">OSTEP ch. 5, Process API</a> (fork, wait, exec); also the <a href="../../../fork-2.pdf">fork</a> and <a href="../../../execve-2.pdf">execve</a> man pages you'll have in the quiz</li>
+</ol>
+<p class="ask">Anything unclear, or want more fork puzzles? Ask me in the terminal. I'm your teacher for this.</p>
+
+<nav class="lesson-nav"><a href="index.html">← Quiz 5 plan</a><a href="0002-pages-and-the-tlb.html">Lesson 2: Pages and the TLB →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm.js"></script>
+<script>VM.fork(document.getElementById('d-fork'));</script>
+</body>
+</html>

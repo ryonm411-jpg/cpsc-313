@@ -46,3 +46,10 @@
 - Man pages: open, close, fopen, fclose, read, write, lseek, dup, fork, execve, pipe, ascii (PDFs in cpsc-313/; also provided in the quiz).
 - Course v6 demo: https://www.students.cs.ubc.ca/~cs-313/v6fs/ (linked from slides 4.5).
 - Tutorial 8 and 9 solutions (pasted by the student, course GitHub repo CPSC313-2026W1).
+
+## Quiz 5 (Unit 5: processes and virtual memory)
+
+- [OSTEP ch. 4, 5, 6](https://pages.cs.wisc.edu/~remzi/OSTEP/) — process, process API (fork/exec), limited direct execution (user/kernel mode, traps, timer interrupt). Free, high-trust.
+- [OSTEP ch. 13, 18, 19, 20](https://pages.cs.wisc.edu/~remzi/OSTEP/) — address spaces, paging, TLBs, multi-level page tables.
+- CS:APP 3e §9.6–9.7 — address translation, TLB, Core i7 / x86-64 4-level paging.
+- Gap: Unit 5 course slides not yet supplied; they override the above on conventions (fault rules, x86 level numbering).

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz 4 Retake Replay</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 4 · Quiz 4 retake · Lesson 13</div>
+  <h1>Quiz 4 Retake Replay</h1>
+  <p class="subtitle">All eight questions you remember from Quiz 4, each one taught from scratch: the idea, a step-by-step recipe, a fully worked example, and a "New problem" button so you can practise until it's automatic.</p>
+</header>
+
+<div class="callout key">
+  <span class="label">How to use this page</span>
+  Work through it top to bottom, one question per sitting if you like. For each section: read the idea, follow the worked example <em>with a pencil</em>, answer the check questions, then press <strong>Check</strong> / <strong>Next problem</strong> on the drill until you get three right in a row.<br>
+  <strong>Honesty note:</strong> you rebuilt these questions from memory, so some numbers and wording below are my best reconstruction. Where I had to guess what a question meant, I say so and teach every reasonable reading. The recipes work whatever numbers the retake uses.
+</div>
+
+<nav class="callout">
+  <span class="label">Jump to</span>
+  <a href="#q1">Q1 Hybrid boxes</a> · <a href="#q2">Q2 Positions ↔ LBN</a> · <a href="#q3">Q3 MESI, 3 cores</a> · <a href="#q4">Q4 XM vs Hybrid</a> · <a href="#q5">Q5 fork/dup counting</a> · <a href="#q6">Q6 2&gt; redirection</a> · <a href="#q7">Q7 What's persistent</a> · <a href="#q8">Q8 Disk counting</a>
+</nav>
+
+<!-- ============================================================ Q1 -->
+<h2 id="q1">Q1 · Hybrid index: reading the boxes</h2>
+
+<p><strong>What you remember:</strong> a hybrid index with some block size, <strong>7 direct, 1 indirect, 1 double indirect</strong>, and a box showing <code>index 0 → 312</code>, <code>index 1 → 514</code>, <code>index 2 → 422</code>. Questions: the largest file in bytes, the PBN of LBN 3, the PBN of the indirect block, the PBN at LBN 25, with −1 allowed when it isn't possible.</p>
+
+<h3>The idea, from zero</h3>
+<ul>
+  <li><strong>LBN</strong> (logical block number) = "which block <em>of the file</em>": block 0, 1, 2, … It's just <code>offset ÷ block size</code>.</li>
+  <li><strong>PBN</strong> (physical block number) = "where that block sits <em>on the disk</em>". The index's whole job is LBN → PBN.</li>
+  <li>The inode holds a small array of pointers. With 7 directs it looks like this:
+<pre>inode position:  0  1  2  3  4  5  6 |    7     |     8
+                 ── direct pointers ─ | indirect | double indirect
+                 (PBN of a data block)  (PBN of an index block)</pre></li>
+  <li>An <strong>index block</strong> is a whole disk block filled with PBNs. How many fit? <strong>p = block size ÷ PBN size</strong>. 4096-byte blocks with 4-byte PBNs → p = 1024.</li>
+</ul>
+
+<h3>The recipe: where does LBN <var>n</var> live?</h3>
+<ol class="steps">
+  <li><strong>n &lt; 7?</strong> It's a direct pointer. PBN = whatever inode position <var>n</var> holds. (0 index blocks)</li>
+  <li>Else subtract the directs: <var>r</var> = n − 7. <strong>r &lt; p?</strong> It's under the single indirect. Go to the block named in inode position 7 and read entry <var>r</var>.</li>
+  <li>Else subtract p too: <var>r</var> = n − 7 − p. It's under the double. Read the double block (inode position 8) at entry <strong>⌊r ÷ p⌋</strong>; that gives an indirect block; read <em>that</em> at entry <strong>r mod p</strong>.</li>
+  <li><strong>−1</strong> when the block doesn't exist: the entry holds 0 / isn't listed (a "hole"), or n is past the largest possible file.</li>
+</ol>
+<p><strong>Largest file</strong> = (directs + p + p²) blocks × block size. (Add p³ if there's a triple.)</p>
+
+<h3>Worked example (your box numbers)</h3>
+<p>Block size <strong>64 bytes</strong>, 4-byte PBNs, 7 direct, 1 indirect, 1 double. Anything not listed is 0.</p>
+<div class="table-scroll"><table class="data" style="font-family:var(--mono)">
+<tr><th>Inode position</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7 (ind)</td><td>8 (dbl)</td></tr>
+<tr><th>PBN</th><td>101</td><td>102</td><td>103</td><td>104</td><td>220</td><td>221</td><td>222</td><td>500</td><td>600</td></tr>
+</table></div>
+<p>Block 500 (the indirect block) — <strong>the box you remember</strong>: index 0 → 312, index 1 → 514, index 2 → 422.<br>
+Block 600 (the double block): index 0 → 610.<br>
+Block 610 (an indirect block under the double): index 2 → 777.</p>
+<ol class="steps">
+  <li><strong>p</strong> = 64 ÷ 4 = 16. Directs cover LBN 0–6, the indirect covers 7–22 (16 blocks), the double covers 23–278 (16² = 256 blocks).</li>
+  <li><strong>Largest file</strong> = (7 + 16 + 256) × 64 = 279 × 64 = <strong>17,856 bytes</strong>.</li>
+  <li><strong>PBN of LBN 3</strong>: 3 &lt; 7 → inode position 3 → <strong>104</strong>.</li>
+  <li><strong>PBN of the indirect block</strong>: inode position 7 → <strong>500</strong>. (That's where the box lives.)</li>
+  <li><strong>LBN 8</strong>: 8 − 7 = 1 → block 500, entry 1 → <strong>514</strong>. So the box's values are LBNs 7, 8, 9.</li>
+  <li><strong>LBN 25</strong>: 25 − 7 = 18 ≥ 16, so subtract 16 more: r = 2. Double entry ⌊2 ÷ 16⌋ = 0 → block 610; entry 2 mod 16 = 2 → <strong>777</strong>.</li>
+  <li><strong>LBN 12</strong>: 12 − 7 = 5 → block 500, entry 5, which isn't listed → 0 → <strong>−1</strong>.</li>
+</ol>
+<div class="callout">
+  <span class="label">Watch the block size</span>
+  With <strong>4096-byte</strong> blocks, p = 1024, and LBN 25 is only 25 − 7 = 18 → <strong>indirect entry 18</strong>, not the double. Always compute p first; it decides which zone an LBN falls in.
+</div>
+
+<div class="quiz numeric" data-answer="422"><p class="q">1a · Same example. What is the PBN of LBN 9?</p><div class="why"><p>9 − 7 = 2 → block 500, entry 2 → 422.</p></div></div>
+<div class="quiz numeric" data-answer="-1"><p class="q">1b · What is the PBN of LBN 300? (−1 if impossible.)</p><div class="why"><p>The largest file is 279 blocks (LBN 0–278). 300 is past it → −1.</p></div></div>
+<div class="quiz numeric" data-answer="4299190272"><p class="q">1c · Block size 4096 bytes, 4-byte PBNs, 7 direct, 1 indirect, 1 double. Largest file in bytes?</p><div class="why"><p>p = 1024. (7 + 1024 + 1,048,576) × 4096 = 1,049,607 × 4096 = 4,299,190,272.</p></div></div>
+
+<h3>Drill: new boxes every time</h3>
+<div id="d-hybrid"></div>
+
+<!-- ============================================================ Q2 -->
+<h2 id="q2">Q2 · Positions ↔ LBN (both directions)</h2>
+
+<p><strong>What you remember:</strong> 11 direct, 1 indirect (and a double), "size 2098" and PBN = 4 bytes. Find the position/PBN for LBN 339, and something about <em>double-indirect index 4</em> pointing to it as well.</p>
+<p>"2098" is almost certainly <strong>2048</strong> (block sizes are powers of 2), so p = 2048 ÷ 4 = <strong>512</strong>. I'll teach both directions, because the "index 4 of the double" part is probably the reverse question.</p>
+
+<h3>Forward: LBN 339 → positions</h3>
+<ol class="steps">
+  <li>339 ≥ 11, so it's not direct. r = 339 − 11 = 328.</li>
+  <li>328 &lt; 512 → under the single indirect. <strong>Inode position 11</strong> (the slot right after the 11 directs: 0–10).</li>
+  <li><strong>Indirect index 328.</strong> Double index: <strong>−1</strong> (not used).</li>
+</ol>
+
+<h3>Reverse: double index 4, indirect index <var>k</var> → LBN</h3>
+<p>Count everything that comes <em>before</em> it:</p>
+<pre>LBN = directs + p (the single indirect) + j·p (j full indirect blocks under the double) + k
+    = 11 + 512 + 4·512 + k = 2571 + k</pre>
+<ul>
+  <li>Double index 4 covers LBN <strong>2571 to 3082</strong> (512 of them).</li>
+  <li>Double index 4, indirect index 339 → LBN 2571 + 339 = <strong>2910</strong>.</li>
+  <li>Check by going forward: 2910 − 11 − 512 = 2387; ⌊2387 ÷ 512⌋ = 4 ✓; 2387 mod 512 = 339 ✓.</li>
+</ul>
+<div class="callout">
+  <span class="label">The −1 rule</span>
+  The answer box usually has slots for every level (inode position, double index, indirect index, and maybe triple). Fill the levels the path doesn't touch with <strong>−1</strong>. A direct LBN like 5 → inode position 5, double −1, indirect −1.
+</div>
+
+<div class="quiz numeric" data-answer="12"><p class="q">2a · 11 direct, p = 512. LBN 600: what is the inode position?</p><div class="why"><p>600 − 11 = 589 ≥ 512, so it's under the double. The double sits right after the indirect: position 12.</p></div></div>
+<div class="quiz numeric" data-answer="77"><p class="q">2b · Same LBN 600: what is the indirect index?</p><div class="why"><p>589 − 512 = 77. Double index ⌊77 ÷ 512⌋ = 0, indirect index 77 mod 512 = 77.</p></div></div>
+<div class="quiz numeric" data-answer="5470"><p class="q">2c · Now 4096-byte blocks, 4-byte PBNs, 11 direct. Double index 4, indirect index 339. Which LBN?</p><div class="why"><p>p = 1024. 11 + 1024 + 4·1024 + 339 = 5470.</p></div></div>
+
+<h3>Drill</h3>
+<div id="d-index"></div>
+
+<!-- ============================================================ Q3 -->
+<h2 id="q3">Q3 · MESI with three cores</h2>
+
+<p><strong>What you remember:</strong> 3 cores share a line, all start <strong>I I I</strong>, five operations in order, match each with the state change. The MESI diagram is provided.</p>
+
+<h3>The only five rules you need (straight off the course diagram)</h3>
+<div class="table-scroll"><table class="data">
+<tr><th>What happens</th><th>The core doing it</th><th>Every other core</th></tr>
+<tr><td>Read, and this core is <strong>I</strong>, nobody else has it</td><td>I → <strong>E</strong></td><td>stay I</td></tr>
+<tr><td>Read, and this core is <strong>I</strong>, someone else has it</td><td>I → <strong>S</strong></td><td>M → S (writes back), E → S, S stays S</td></tr>
+<tr><td>Read, and this core already has it (S, E or M)</td><td>no change (a hit)</td><td>no change</td></tr>
+<tr><td><strong>Write</strong> (from any state)</td><td>→ <strong>M</strong> (E → M is silent)</td><td>all → <strong>I</strong></td></tr>
+<tr><td>Write while already M</td><td>no change (a hit)</td><td>already I</td></tr>
+</table></div>
+
+<h3>Reading it backwards ("which operation caused this change?")</h3>
+<ul>
+  <li>Exactly one M, everything else I → that core <strong>wrote</strong>.</li>
+  <li>A core went I → E → it <strong>read</strong> and was alone.</li>
+  <li>A core went I → S → it <strong>read</strong>; whoever was E/M dropped to S.</li>
+  <li>Some core dropped to I → someone else <strong>wrote</strong>.</li>
+  <li>Nothing changed → a hit (a read of a line it holds, or a write while M).</li>
+</ul>
+
+<h3>Worked trace</h3>
+<div class="table-scroll"><table class="data" style="font-family:var(--mono)">
+<tr><th>#</th><th>Operation</th><th>C1 C2 C3</th><th>Why</th></tr>
+<tr><td>0</td><td>start</td><td>I I I</td><td></td></tr>
+<tr><td>1</td><td>Core 1 reads</td><td>E I I</td><td>alone → E</td></tr>
+<tr><td>2</td><td>Core 2 reads</td><td>S S I</td><td>C1 had it (E) → both S</td></tr>
+<tr><td>3</td><td>Core 3 writes</td><td>I I M</td><td>writer → M, others → I</td></tr>
+<tr><td>4</td><td>Core 1 reads</td><td>S I S</td><td>C3 was M → writes back, drops to S; C1 gets S</td></tr>
+<tr><td>5</td><td>Core 2 writes</td><td>I M I</td><td>writer → M, others → I</td></tr>
+</table></div>
+
+<div class="quiz" data-answer="1"><p class="q">3a · States are E I I. Core 1 writes. New states?</p><ol class="opts"><li>M I I, invalidates sent</li><li>M I I, no messages</li><li>S I I, no messages</li><li>E M I, invalidates sent</li></ol><div class="why"><p>E means "only I have it, and it's clean", so E → M needs no message to anybody. That's the whole point of E.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">3b · States went S S I → I M I. What happened?</p><ol class="opts"><li>Core 1 read</li><li>Core 3 wrote</li><li>Core 2 wrote</li><li>Core 2 read</li></ol><div class="why"><p>Exactly one M (Core 2), all the rest I → Core 2 wrote.</p></div></div>
+
+<h3>Drill A: operations → states</h3>
+<div id="d-mesi"></div>
+<h3>Drill B: states → operations</h3>
+<div id="d-mesiback"></div>
+
+<!-- ============================================================ Q4 -->
+<h2 id="q4">Q4 · XM vs Hybrid</h2>
+
+<p><strong>What you remember:</strong> the quiz described two designs, "XM" and Hybrid, with a picture of XM, and asked who reads first/faster for 400 KB, 40 MB, the largest possible file and small files, and whose <em>s</em> (the smallest size at which it switches to an indirect / double indirect) is larger. Answers could be <em>same</em> or <em>unable to determine</em>.</p>
+<div class="callout">
+  <span class="label">My assumption about XM</span>
+  I'm reading "XM" as the course's <strong>multi-level index (tree)</strong>: the inode stores <em>one</em> pointer; a 1-block file points straight at its data; a bigger file gets one index block, then a second level, and so on, only as deep as the file needs (slides 4.4, p. 27–36). If the retake describes XM differently, use the same <em>method</em> below with its rules.
+</div>
+
+<h3>The method: turn every sub-question into a number for each design</h3>
+<ol class="steps">
+  <li><strong>p = block size ÷ PBN size.</strong></li>
+  <li><strong>IOs to read a block</strong> (nothing cached) = 1 (inode) + index blocks on the path + 1 (data).
+    <ul><li>XM: index blocks = levels the <em>whole file</em> needs: 1 block → 0, up to p blocks → 1, up to p² → 2, …  Every block of the file costs the same.</li>
+    <li>Hybrid: depends on <em>which</em> block: direct → 0, under the indirect → 1, under the double → 2.</li></ul></li>
+  <li><strong>Largest file</strong>: XM = p<sup>levels</sup> blocks (needs the max depth!); Hybrid = directs + p + p² (+ p³).</li>
+  <li><strong>s</strong> (smallest file that needs an indirect): XM = 2 blocks (one byte past 1 block); Hybrid = directs + 1 blocks. For the double: XM = p + 1 blocks; Hybrid = directs + p + 1 blocks.</li>
+  <li>Compare: smaller IO count reads first; equal → <strong>Same</strong>; a number you can't compute (e.g. XM's max depth isn't given) → <strong>Unable</strong>.</li>
+</ol>
+
+<h3>Worked example</h3>
+<p>4096-byte blocks, 4-byte PBNs (p = 1024). Hybrid: 12 direct, 1 indirect, 1 double, 1 triple. XM: at most 3 levels.</p>
+<div class="table-scroll"><table class="data">
+<tr><th>Question</th><th>XM</th><th>Hybrid</th><th>Answer</th></tr>
+<tr><td>Small file (2–12 blocks), any block</td><td>inode + 1 index + data = 3</td><td>inode + data = 2</td><td><strong>Hybrid</strong></td></tr>
+<tr><td>1-block file</td><td>2</td><td>2</td><td><strong>Same</strong></td></tr>
+<tr><td>400 KB = 100 blocks, <em>first</em> block</td><td>3</td><td>2 (direct)</td><td><strong>Hybrid</strong></td></tr>
+<tr><td>400 KB, <em>last</em> block (LBN 99)</td><td>3</td><td>99 − 12 = 87 → indirect → 3</td><td><strong>Same</strong></td></tr>
+<tr><td>40 MB = 10,240 blocks, first block</td><td>needs 2 levels → 4</td><td>2</td><td><strong>Hybrid</strong></td></tr>
+<tr><td>40 MB, last block (LBN 10,239)</td><td>4</td><td>10,239 − 12 − 1024 = 9203 → double → 4</td><td><strong>Same</strong></td></tr>
+<tr><td>Largest possible file</td><td>1024³ blocks</td><td>12 + 1024 + 1024² + 1024³ blocks</td><td><strong>Hybrid</strong> (just barely). If XM's depth isn't given: <strong>Unable</strong></td></tr>
+<tr><td><em>s</em> for the indirect</td><td>4096 + 1 = 4,097 B</td><td>12 × 4096 + 1 = 49,153 B</td><td><strong>Hybrid</strong> is larger</td></tr>
+<tr><td><em>s</em> for the double</td><td>1024 × 4096 + 1 = 4,194,305 B</td><td>(12 + 1024) × 4096 + 1 = 4,243,457 B</td><td><strong>Hybrid</strong> is larger</td></tr>
+</table></div>
+<p><strong>Pattern to remember:</strong> the hybrid's directs make it <em>never worse</em> than XM for the same file, and much better at the start of a file and for small files. The hybrid's thresholds are always larger, because the directs come first. The only open questions are the largest file (depends on XM's depth: unknown → Unable) and big-file reads where both need the same number of levels (Same).</p>
+
+<div class="quiz" data-answer="2"><p class="q">4a · Same designs. A 40 MB file is read from start to end. Which needs fewer IOs to reach the very first byte?</p><ol class="opts"><li>XM</li><li>Same</li><li>Hybrid</li><li>Unable to determine</li></ol><div class="why"><p>Hybrid: inode → direct → data = 2. XM: the file needs 2 levels, so inode → root → level 2 → data = 4.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">4b · XM's maximum depth is <em>not</em> stated. Who supports the larger maximum file?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable to determine</li></ol><div class="why"><p>XM's maximum is p<sup>depth</sup>, and you don't know the depth. Without that number, you can't compare.</p></div></div>
+
+<h3>Drill</h3>
+<div id="d-compare"></div>
+
+<!-- ============================================================ Q5 -->
+<h2 id="q5">Q5 · open / dup / fork: counting the tables</h2>
+
+<p><strong>What you remember:</strong> code with <code>fda = open(...)</code>, <code>fdb = dup(fda)</code>, <code>fork()</code>, a parent/child <code>if</code> with <code>dup2</code>/<code>dup</code>, <code>buff[100]</code> and <code>read(fda, buff, 79)</code>. (a) Counts of fds / open-file-table entries / vnodes / on-disk inodes for parent and child (leave the child blank if it matches the parent). (b) Match −1, 0, 48, 81 with error / EOF / read at least 1 byte / not possible. (c) fda's offset once everything possible is read.</p>
+
+<h3>The four layers (draw this on your scrap paper every time)</h3>
+<pre>Per process            System-wide             One per file        On disk
+fd table      ──►   Open File Table entry  ──►   vnode        ──►  inode
+(3, 4, 5…)           (holds the OFFSET,         (in-memory          (persistent)
+                      a reference count)         file object)</pre>
+<div class="table-scroll"><table class="data">
+<tr><th>Call</th><th>New fd?</th><th>New OFT entry?</th><th>New vnode / inode?</th></tr>
+<tr><td><code>open(f)</code></td><td>yes (lowest free)</td><td><strong>yes, always</strong> (its own offset, starting at 0)</td><td>only if <code>f</code> isn't open anywhere yet; the inode already exists on disk</td></tr>
+<tr><td><code>dup(x)</code></td><td>yes (lowest free)</td><td>no, shares x's entry (refcount + 1)</td><td>no</td></tr>
+<tr><td><code>dup2(x, y)</code></td><td>y (closes y's old entry first, if it was different)</td><td>no, y now shares x's entry</td><td>no</td></tr>
+<tr><td><code>fork()</code></td><td>child gets a copy of the whole fd table</td><td>no, the child's fds point at the <strong>same</strong> entries (each refcount + 1 per fd)</td><td>no</td></tr>
+</table></div>
+
+<h3>Worked example</h3>
+<pre>char buff[100];
+int fda = open("a.txt", O_RDONLY);    // a.txt is 150 bytes   → fd 3, entry E1
+int fdb = dup(fda);                    //                       → fd 4, E1
+int fdc;
+int child = fork();                    // child copies 3,4 → E1
+if (child > 0) {                       // parent
+    fdc = open("b.txt", O_RDONLY);     //                       → fd 5, NEW entry E2 (b.txt)
+} else {                               // child
+    fdc = dup(fda);                    //                       → fd 5, E1
+}
+read(fda, buff, 79);                   // both processes</pre>
+<div class="table-scroll"><table class="data">
+<tr><th></th><th>Parent</th><th>Child</th></tr>
+<tr><td>fds (3+)</td><td>3 (3, 4, 5)</td><td><em>blank</em> (also 3)</td></tr>
+<tr><td>Open File Table entries</td><td>2 (E1, E2)</td><td>1 (E1)</td></tr>
+<tr><td>vnodes</td><td>2 (a.txt, b.txt)</td><td>1</td></tr>
+<tr><td>on-disk inodes</td><td>2</td><td>1</td></tr>
+</table></div>
+<p>E1's reference count = parent's 3, 4 + child's 3, 4, 5 = <strong>5</strong>. If the question means <em>system-wide</em> totals: 2 OFT entries, 2 vnodes, 2 inodes.</p>
+<p><strong>(c) The offset.</strong> Parent and child both read through fda, which is E1 in both, so they share <em>one</em> offset. Whoever goes first gets 79 bytes (offset 79), the other gets the remaining 71 (a short read), offset <strong>150</strong> = the file size. If the file had 300 bytes: 79 + 79 = 158. Rule: <strong>offset = min(file size, total bytes requested through that entry)</strong>.</p>
+
+<h3>(b) Return values of <code>read(fda, buff, 79)</code></h3>
+<div class="quiz" data-answer="0"><p class="q">5a · It returns −1. Meaning?</p><ol class="opts"><li>Error</li><li>EOF</li><li>Read at least 1 byte</li><li>Not possible</li></ol><div class="why"><p>−1 is always the error return (errno says why).</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">5b · It returns 0. Meaning?</p><ol class="opts"><li>Error</li><li>EOF</li><li>Read at least 1 byte</li><li>Not possible</li></ol><div class="why"><p>0 means the offset was already at the end of the file: end of file.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">5c · It returns 48. Meaning?</p><ol class="opts"><li>Error</li><li>EOF</li><li>Read at least 1 byte</li><li>Not possible</li></ol><div class="why"><p>Anything from 1 to 79 is legal. 48 &lt; 79 is a short read: only 48 bytes were left.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">5d · It returns 81. Meaning?</p><ol class="opts"><li>Error</li><li>EOF</li><li>Read at least 1 byte</li><li>Not possible</li></ol><div class="why"><p>read never returns more than you asked for (79), even though buff has room for 100. 81 is impossible.</p></div></div>
+
+<h3>Drill (new code each time)</h3>
+<div id="d-fd"></div>
+
+<!-- ============================================================ Q6 -->
+<h2 id="q6">Q6 · Redirection: <code>command 2&gt; fileName</code></h2>
+
+<p>Last time you got the <code>open</code> line 100% and the <code>dup2</code> line 0%: you picked <code>dup2(fileName, newFD)</code>. Two fixes:</p>
+<ol class="steps">
+  <li><code>dup2</code> takes <strong>two fds</strong>, never a file name. The name was used up by <code>open</code>.</li>
+  <li><code>dup2(old, new)</code> means "make <em>new</em> point where <em>old</em> points". You want the standard slot (0, 1 or 2) to point at your file, so the standard slot goes <strong>second</strong>: <code>dup2(newFD, STDERR_FILENO)</code>.</li>
+</ol>
+
+<h3>The answer for standard error + write</h3>
+<pre>newFD = open(fileName, O_WRONLY | O_CREAT | O_TRUNC, 0644);   // mode: 0644 / S_IRUSR|S_IWUSR / 0666 — whatever's offered
+dup2(newFD, STDERR_FILENO);                                    // STDERR_FILENO == 2</pre>
+<ul>
+  <li><strong>Flags:</strong> writing → <code>O_WRONLY</code>; the file might not exist → <code>O_CREAT</code>; <code>2&gt;</code> overwrites → <code>O_TRUNC</code> if the drop-down has it. Pick the option containing all of them.</li>
+  <li><strong>Third argument:</strong> <em>not</em> N/A this time. <code>O_CREAT</code> needs a permission mode. (For <code>&lt;</code> it was N/A because reading never creates.)</li>
+</ul>
+
+<div class="table-scroll"><table class="data">
+<tr><th>Shell</th><th>open flags</th><th>mode</th><th>dup2</th></tr>
+<tr><td><code>cmd &lt; f</code></td><td><code>O_RDONLY</code></td><td>N/A</td><td><code>dup2(newFD, STDIN_FILENO)</code> (0)</td></tr>
+<tr><td><code>cmd &gt; f</code></td><td><code>O_WRONLY|O_CREAT|O_TRUNC</code></td><td>0644</td><td><code>dup2(newFD, STDOUT_FILENO)</code> (1)</td></tr>
+<tr><td><code>cmd &gt;&gt; f</code></td><td><code>O_WRONLY|O_CREAT|O_APPEND</code></td><td>0644</td><td><code>dup2(newFD, STDOUT_FILENO)</code> (1)</td></tr>
+<tr><td><code>cmd 2&gt; f</code></td><td><code>O_WRONLY|O_CREAT|O_TRUNC</code></td><td>0644</td><td><code>dup2(newFD, STDERR_FILENO)</code> (2)</td></tr>
+<tr><td><code>cmd 2&gt;&gt; f</code></td><td><code>O_WRONLY|O_CREAT|O_APPEND</code></td><td>0644</td><td><code>dup2(newFD, STDERR_FILENO)</code> (2)</td></tr>
+<tr><td><code>cmd 2&gt;&amp;1</code></td><td>no open</td><td>—</td><td><code>dup2(STDOUT_FILENO, STDERR_FILENO)</code></td></tr>
+</table></div>
+
+<div class="quiz" data-answer="2"><p class="q">6a · Which second line implements <code>command 2&gt; fileName</code>?</p><ol class="opts"><li><code>dup2(fileName, newFD)</code></li><li><code>dup2(STDERR_FILENO, newFD)</code></li><li><code>dup2(newFD, STDERR_FILENO)</code></li><li><code>dup(newFD)</code></li></ol><div class="why"><p>Slot 2 has to end up pointing at the file, so slot 2 is the second argument. Option 2 does the reverse: it makes newFD point at the terminal.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">6b · What third argument does <code>open</code> need for <code>2&gt;</code>?</p><ol class="opts"><li>N/A</li><li>A permission mode such as 0644</li><li><code>STDERR_FILENO</code></li><li><code>O_TRUNC</code></li></ol><div class="why"><p>With O_CREAT, open uses the third argument as the new file's permissions.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">6c · Which flags fit <code>command 2&gt;&gt; fileName</code>?</p><ol class="opts"><li><code>O_RDONLY</code></li><li><code>O_WRONLY | O_CREAT | O_TRUNC</code></li><li><code>O_RDWR</code></li><li><code>O_WRONLY | O_CREAT | O_APPEND</code></li></ol><div class="why"><p><code>&gt;&gt;</code> adds to the end instead of wiping the file: O_APPEND, not O_TRUNC.</p></div></div>
+
+<!-- ============================================================ Q7 -->
+<h2 id="q7">Q7 · Which things must be persistent?</h2>
+
+<p><strong>Persistent</strong> = must survive a reboot = stored on disk. Slides 4.1 sort everything into three bins. Ask, for each item: <em>"after a power cut, would we lose a file or its contents if this were gone?"</em></p>
+<div class="table-scroll"><table class="data">
+<tr><th>Persistent (on disk)</th><th>Not persistent (OS memory)</th><th>Not stored at all (computed)</th></tr>
+<tr><td>superblock · inodes (size, permissions, the index) · the PBNs stored in direct/indirect/double blocks · directory entries (name → inode #) · free-block / inode bitmaps · file data</td><td>file offset · fd table · open file table · vnode · cached blocks</td><td>which LBN a byte is in (offset ÷ block size) · the index <em>into</em> an indirect or double block for an LBN (arithmetic on the LBN)</td></tr>
+</table></div>
+<div class="callout">
+  <span class="label">The trap you remember</span>
+  "The PBN stored in a double-indirect block" → persistent: it's the file's map, on disk. "The <em>index</em> of an LBN in the double-indirect block" → <strong>not</strong> persistent: you recompute it every time from the LBN (like ⌊r ÷ p⌋). Slide 4.1 calls this "arithmetic".
+</div>
+<div class="quiz" data-answer="0,1,4"><p class="q">7 · Which must be persistent? (Pick all that apply.)</p><ol class="opts"><li>The superblock</li><li>The PBNs stored inside a double-indirect block</li><li>The index into the double-indirect block for a given LBN</li><li>A file descriptor's current offset</li><li>A directory entry mapping a name to an inode number</li><li>The vnode</li></ol><div class="why"><p>On disk: superblock, the index blocks' contents, directory entries. The offset and the vnode live in OS memory; the index position is computed from the LBN.</p></div></div>
+
+<!-- ============================================================ Q8 -->
+<h2 id="q8">Q8 · Disk: count the seeks, rotations and transfers</h2>
+
+<p><strong>What you remember:</strong> given seek time, rotation time and sector (transfer) time, read sectors <strong>75, 76, 77, 78, 84, 85, 86, 87, 88</strong> in order. Number of seeks, number of rotational delays, number of transfer times, and the total.</p>
+
+<h3>The counting rules</h3>
+<ol class="steps">
+  <li><strong>Seek</strong> = the arm moves to a different track. Count 1 for the first read, plus 1 each time the track changes. (No sectors-per-track given? Assume one track → 1 seek.)</li>
+  <li><strong>Rotational delay</strong> = waiting for the right sector to come round. Count 1 at the start of every <em>unbroken run</em> of consecutive sectors. A gap (78 → 84) or a new track starts a new run.</li>
+  <li><strong>Transfer</strong> = 1 per sector read.</li>
+  <li><strong>Total</strong> = seeks × seek + rotations × rotational delay + sectors × transfer.</li>
+</ol>
+<p>Careful with "rotation time": if they give a <em>full rotation</em> (or RPM: 60,000 ÷ RPM ms), the average rotational delay is <strong>half</strong> of it. If they give "rotational delay/latency", use it as is.</p>
+
+<h3>Worked example</h3>
+<p>Seek 6 ms, average rotational delay 4 ms, transfer 0.2 ms per sector, all on one track.</p>
+<pre>runs:  [75 76 77 78]   gap   [84 85 86 87 88]
+seeks 1 · rotational delays 2 · transfers 9
+total = 1×6 + 2×4 + 9×0.2 = 6 + 8 + 1.8 = 15.8 ms</pre>
+<p><strong>Twist:</strong> if a track holds 80 sectors (track 0 = 0–79), then 84 is on track 1: seeks 2, rotations 2, transfers 9 → 12 + 8 + 1.8 = 21.8 ms. And a run that crosses a track boundary (78, 79, 80, 81) splits into two runs.</p>
+<div class="callout">
+  <span class="label">If the answer key disagrees</span>
+  A more exact model says the gap 78 → 84 costs only the time for sectors 79–83 to pass under the head (5 × 0.2 = 1 ms), not a whole average rotational delay. That would give 6 + 4 + 0.8 + 1 + 1.0 = 12.8 ms. Your question asked you to <em>count</em> rotational delays, which points to the simple model above, but if you remember the grader rejecting it, tell me and I'll switch.
+</div>
+<div class="quiz numeric" data-answer="3"><p class="q">8a · One track. Sectors 10, 11, 12, 30, 31, 50. How many rotational delays?</p><div class="why"><p>Runs: [10 11 12] [30 31] [50] → 3.</p></div></div>
+<div class="quiz numeric" data-answer="12.2" data-tol="0.006"><p class="q">8b · Same sectors. Seek 5 ms, rotational delay 2 ms, transfer 0.2 ms. Total time in ms?</p><div class="why"><p>1 seek, 3 rotational delays, 6 transfers: 1×5 + 3×2 + 6×0.2 = 5 + 6 + 1.2 = 12.2 ms.</p></div></div>
+
+<h3>Drill</h3>
+<div id="d-disk"></div>
+
+<div class="callout">
+  <span class="label">Primary source</span>
+  Your course slides, which the quiz is written from: <a href="../../../4.4-fsFileIndex.pdf">4.4 File Index</a> (Q1, Q2, Q4: multi-level and hybrid index worked examples, p. 27–44), <a href="../../../4.1-fsDecisionSpace.pdf">4.1 Decision Space</a> (Q7: "what needs to be persistent?", p. 20–42), <a href="../../../diagramMESI.pdf">the MESI diagram</a> (Q3), and the <a href="../../../dup-2.pdf">dup</a>, <a href="../../../open-2.pdf">open</a> and <a href="../../../read-2.pdf">read</a> man pages (Q5, Q6). For more on Q5, read <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf">OSTEP ch. 39, "Files and Directories"</a> (§39.4–39.7 on the open file table, fork and dup).
+</div>
+
+<h2>Before the retake</h2>
+<ol class="steps">
+  <li>Get 3 in a row on each drill (Q1, Q2, MESI A and B, Q4, Q5, Q8).</li>
+  <li>Write the Q6 table from memory on paper, then check it.</li>
+  <li>Retake <a href="0012-practice-quiz-course-style.html">Lesson 12</a> timed, if you haven't sent me that score yet.</li>
+</ol>
+<p class="ask">Paste me your drill scores and any question you got wrong, and tell me if a section doesn't match what the quiz actually showed (especially the "XM" description and Q8's numbers). I'll adjust.</p>
+
+<nav class="lesson-nav">
+  <a href="0012-practice-quiz-course-style.html">← Previous</a>
+  <a href="index.html">Quiz 4 plan</a>
+  <a href="../../reference/0004-filesystem-cheatsheet.html">Cheat sheet</a>
+</nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/retake4.js"></script>
+<script>
+  R4.hybrid(document.getElementById('d-hybrid'));
+  R4.index(document.getElementById('d-index'));
+  R4.mesi(document.getElementById('d-mesi'));
+  R4.mesiBack(document.getElementById('d-mesiback'));
+  R4.compare(document.getElementById('d-compare'));
+  R4.fd(document.getElementById('d-fd'));
+  R4.disk(document.getElementById('d-disk'));
+</script>
+</body>
+</html>

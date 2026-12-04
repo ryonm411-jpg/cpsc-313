@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final Pass</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 8</div>
+  <h1>Final Pass</h1>
+  <p class="subtitle">The last thing to do before Quiz 5. Part A uses new numbers on the four questions you missed in the Weak-spot Finder (24/28). Part B goes back to yesterday's misses, so you can check they've stuck. 15 questions, about 15 minutes, answered from memory.</p>
+</header>
+
+<div class="callout"><span class="label">Warm-up (2 minutes, on paper)</span>Before you scroll, write from memory: the three bit formulas, the levels recipe, the max-pages rule, the four fault cases, and fork vs exec. Then compare with the <a href="../../reference/0005-vm-cheatsheet.html">Quiz 5 cheat sheet</a>.</div>
+
+<h2>A · Today's four misses</h2>
+<div class="table-scroll"><table class="data">
+<tr><th>Miss</th><th>Habit</th></tr>
+<tr><td>Q20: said 3, answer 4</td><td>Walk <em>every</em> process to its printf, <strong>including the original</strong></td></tr>
+<tr><td>Q25: execve</td><td>fork = new PID, same program · exec = same PID, new program, never returns</td></tr>
+<tr><td>Q27: said 26, answer 21</td><td>8 GB = 2<sup>3</sup>·2<sup>30</sup> = 2<sup>33</sup>. Write out the power before you subtract</td></tr>
+<tr><td>Q28: said 9, answer 262,144</td><td>"How many blocks" wants a count: p², not log₂ p</td></tr>
+</table></div>
+
+<section data-topic="Fork tracing">
+<pre><code>int i;
+for (i = 0; i &lt; 4; i++)
+    if (fork() == 0) break;
+printf("%d\n", i);</code></pre>
+<div class="quiz numeric" data-id="A1" data-answer="5"><p class="q">A1 How many lines are printed?</p><div class="why"><p>Only the original keeps looping, so it makes 4 children, which print 0, 1, 2 and 3. Then the original leaves the loop with i = 4 and prints <code>4</code>. That's 4 + 1 = 5 lines.</p></div></div>
+
+<pre><code>int i;
+for (i = 0; i &lt; 3; i++)
+    if (fork() != 0) break;
+printf("hi\n");</code></pre>
+<div class="quiz numeric" data-id="A2" data-answer="4"><p class="q">A2 This time the <em>parent</em> breaks. How many lines are printed?</p><div class="why"><p>The original forks C1 and breaks. C1 continues with i = 1, forks C2 and breaks. C2 forks C3 and breaks. C3 reaches i = 3 and leaves the loop. That's a chain of 4 processes (3 fork calls + 1), and each prints once: 4.</p></div></div>
+</section>
+
+<section data-topic="Process, isolation, exec">
+<pre><code>printf("A\n");
+if (fork() == 0) {
+    execlp("ls", "ls", NULL);   /* succeeds */
+    printf("B\n");
+}
+printf("C\n");</code></pre>
+<div class="quiz" data-id="A3" data-answer="1"><p class="q">A3 Apart from the output of <code>ls</code>, which lines does this program print?</p><ol class="opts"><li>A, B and C</li><li>A and C only</li><li>A, C and C</li><li>A, B, C, C</li></ol><div class="why"><p>A prints once, before the fork. The child calls exec, which succeeds, so the child is now running <code>ls</code> and never returns to print B or C. The parent skips the if and prints C. Result: A, C.</p></div></div>
+
+<div class="quiz" data-id="A4" data-answer="0,1"><p class="q">A4 A process successfully calls <code>execve</code>. Which are the <strong>same</strong> afterwards? Select all.</p><ol class="opts"><li>its PID</li><li>its parent's PID</li><li>its code</li><li>its heap</li><li>its stack</li></ol><div class="why"><p>It's still the same process, so it keeps its PID and its parent. Its whole memory (code, heap and stack) is replaced by the new program's.</p></div></div>
+</section>
+
+<section data-topic="PPN bits from DRAM">
+<div class="quiz numeric" data-id="A5" data-answer="18"><p class="q">A5 2 GB of DRAM, 8 KB pages. How many PPN bits?</p><div class="why"><p>2 GB = 2<sup>1</sup>·2<sup>30</sup> = 2<sup>31</sup>. 8 KB = 2<sup>13</sup>. 31 − 13 = 18.</p></div></div>
+<div class="quiz numeric" data-id="A6" data-answer="17"><p class="q">A6 512 MB of DRAM, 4 KB pages. How many PPN bits?</p><div class="why"><p>512 MB = 2<sup>9</sup>·2<sup>20</sup> = 2<sup>29</sup>. 29 − 12 = 17.</p></div></div>
+</section>
+
+<section data-topic="Answer in the unit asked">
+<div class="quiz numeric" data-id="A7" data-answer="1048576"><p class="q">A7 ext2, 4096-byte blocks, 4-byte block addresses. How many data blocks can one double indirect block reach?</p><div class="why"><p>p = 4096 ÷ 4 = 1024. Double gives p² = 1024² = 1,048,576. (If you typed 20, you gave the number of bits.)</p></div></div>
+<div class="quiz numeric" data-id="A8" data-answer="2097152"><p class="q">A8 1024-byte blocks, <strong>8</strong>-byte block addresses. How many data blocks can one <em>triple</em> indirect block reach?</p><div class="why"><p>p = 1024 ÷ 8 = 128 = 2<sup>7</sup>. p³ = 2<sup>21</sup> = 2,097,152.</p></div></div>
+</section>
+
+<h2>B · Yesterday's misses, from memory</h2>
+
+<section data-topic="Fork tracing">
+<pre><code>for (int i = 0; i &lt; 2; i++)
+    if (fork() != 0) printf("p\n");</code></pre>
+<div class="quiz numeric" data-id="B1" data-answer="3"><p class="q">B1 This time the child doesn't break, but only the parent side prints. How many lines?</p><div class="why"><p>There are 1 + 2 = 3 fork calls (the original forks twice, and its first child forks once at i = 1). Each call prints exactly once, on the parent side: 3.</p></div></div>
+<pre><code>if (fork() == 0)
+    fork();
+printf("x\n");</code></pre>
+<div class="quiz numeric" data-id="B2" data-answer="3"><p class="q">B2 How many times is <code>x</code> printed?</p><div class="why"><p>The original makes A. Only A (which got 0) forks again, making B. Original, A and B print: 3. There are 2 fork calls, so 3 processes.</p></div></div>
+</section>
+
+<section data-topic="Levels and max pages">
+<div class="quiz numeric" data-id="B3" data-answer="4"><p class="q">B3 48-bit virtual addresses, 8 KB pages, 8-byte PTEs. How many levels?</p><div class="why"><p>8192 ÷ 8 = 1024 → 10 bits per level. VPN = 48 − 13 = 35. 35 ÷ 10 = 3.5 → round up to 4.</p></div></div>
+<div class="quiz numeric" data-id="B4" data-answer="65536"><p class="q">B4 Virtual addresses of at most 32 bits, 2-level page tables, 1 KB pages, 4-byte PTEs. Maximum number of virtual pages?</p><div class="why"><p>1024 ÷ 4 = 256 → 8 bits; 2 levels → 16 bits. The address allows 32 − 10 = 22. Take the smaller, 16, and give the answer in pages: 2<sup>16</sup> = 65,536 (not 16).</p></div></div>
+</section>
+
+<section data-topic="Counting faults and reach">
+<div class="quiz numeric" data-id="B5" data-answer="12"><p class="q">B5 2048-byte pages. An array of 3000 <code>double</code>s (8 bytes) starts on a page boundary, none in memory. You read every element once. Page faults?</p><div class="why"><p>3000 × 8 = 24,000 bytes. 24,000 ÷ 2048 = 11.7 → 12 pages touched → 12 faults. Count pages, not elements.</p></div></div>
+<div class="quiz numeric" data-id="B6" data-answer="30"><p class="q">B6 x86-64. <em>One</em> L2 PTE reaches 2<sup>n</sup> bytes. n = ?</p><div class="why"><p>One L4 entry = one page, 2<sup>12</sup>. Each level up adds 9: L3 entry 2<sup>21</sup>, L2 entry 2<sup>30</sup>. (A <em>whole</em> L2 table would be 2<sup>39</sup>.)</p></div></div>
+</section>
+
+<section data-topic="Traps and privilege">
+<div class="quiz" data-id="B7" data-answer="0,1,3"><p class="q">B7 Which always transfer control to the OS? Select all.</p><ol class="opts"><li>calling write on a file</li><li>reading a swapped-out page</li><li>i++ inside a for loop</li><li>a key press interrupt</li><li>returning from a function</li></ol><div class="why"><p>write is a system call, the swapped page causes a page fault, and the key press is an interrupt. i++ and a return are ordinary instructions.</p></div></div>
+<div class="quiz" data-id="B8" data-answer="0,2"><p class="q">B8 Which can only be done in supervisor mode? Select all.</p><ol class="opts"><li>loading a new value into CR3</li><li>calling exit to end itself</li><li>turning interrupts off</li><li>writing to its own stack</li></ol><div class="why"><p>Changing CR3 would let a program swap in page tables that map anything, and turning interrupts off would let it keep the CPU forever. exit is just a system call (a request), and the stack is its own memory.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p>If you get 13 or more, you're ready. Stop studying and go write it. If a question went wrong, read its explanation once, then cover it and redo the question <strong>from memory, on paper</strong>.</p>
+
+<p class="cite">Primary source: your slides 5.1–5.5 (fork/exec in 5.1–5.2, faults in 5.5). For fork trees, <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-api.pdf">OSTEP ch. 5</a> §5.1–5.4.</p>
+<p class="ask">If anything here is unclear, ask me in the terminal and we'll go through it step by step.</p>
+
+<nav class="lesson-nav"><a href="0007-fix-your-misses.html">← Lesson 7: Fix your misses</a><a href="index.html">Quiz 5 plan →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>

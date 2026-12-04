@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-level Page Tables</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 3</div>
+  <h1>Multi-level Page Tables and x86-64</h1>
+  <p class="subtitle">Why the page table is a tree, how to count its levels, what x86-64 does, and why it all looks like a file's inode. This covers R5.10–R5.13.</p>
+</header>
+
+<p><strong>Your win for today:</strong> given page size, PTE size and address width, find the PTEs per table and the number of levels; and say where each piece of VM information lives on x86-64. It takes about 25 minutes. You already know the tree idea from Quiz 4's multi-level file index. This is the same tree.</p>
+
+<h2>1 · Why not one big table?</h2>
+<p>A page table is an array of <strong>page-table entries (PTEs)</strong>, one per virtual page. Each PTE holds the <strong>PPN</strong> plus <strong>metadata bits</strong>: valid/present, readable/writable/executable, user/supervisor, dirty, accessed.<sup class="ref"><a href="#s1">1</a></sup></p>
+<p>With 48-bit addresses and 4 KB pages there are 2<sup>36</sup> virtual pages. At 8 bytes per PTE, one flat table is 2<sup>39</sup> bytes = 512 GB, <em>per process</em>, though most entries say "not mapped". The fix: chop the table into page-sized pieces and keep only the pieces that have something in them, with a small table on top pointing at the pieces. That's a <strong>multi-level page table</strong>.<sup class="ref"><a href="#s2">2</a></sup></p>
+
+<h2>2 · Counting levels</h2>
+<div class="callout key"><span class="label">Recipe</span>
+<ol style="margin:.2rem 0 0;padding-left:1.2rem">
+<li><strong>PTEs per table</strong> = page size ÷ PTE size (each table fills exactly one page).</li>
+<li><strong>Bits per level</strong> = log₂(PTEs per table).</li>
+<li><strong>VPN bits</strong> = (VA bits − unused high bits) − offset bits.</li>
+<li><strong>Levels</strong> = VPN bits ÷ bits per level (round up if it doesn't divide).</li>
+</ol></div>
+<p>The VPN gets cut into equal slices, one per level. Slice 1 indexes the top table, which gives the PPN of a level-2 table; slice 2 indexes that, and so on. The last level's PTE gives the PPN of the actual data page. Then the offset is glued on, exactly as in Lesson 2.</p>
+<p><strong>Worked example.</strong> 64-bit addresses with the top 4 bits unused, 2048-byte pages, 16-byte PTEs.</p>
+<ol class="steps">
+<li>PTEs per table = 2048 ÷ 16 = <strong>128</strong>.</li>
+<li>Bits per level = log₂ 128 = 7.</li>
+<li>Offset = log₂ 2048 = 11. VPN = (64 − 4) − 11 = 49 bits.</li>
+<li>Levels = 49 ÷ 7 = <strong>7</strong>.</li>
+</ol>
+<div class="quiz numeric" data-answer="512"><p class="q">4096-byte pages, 8-byte PTEs. How many PTEs per page table?</p><div class="why"><p>4096 ÷ 8 = 512, so 9 bits of the VPN per level.</p></div></div>
+<div class="quiz numeric" data-answer="4"><p class="q">Same, with 48 usable virtual-address bits. How many levels?</p><div class="why"><p>Offset 12, VPN 48 − 12 = 36, and 36 ÷ 9 = 4. That's x86-64.</p></div></div>
+<div class="quiz numeric" data-answer="3"><p class="q">32-bit addresses, 1024-byte pages, 4-byte PTEs. Levels?</p><div class="why"><p>256 PTEs per table → 8 bits. Offset 10, VPN 22. 22 ÷ 8 = 2.75 → 3 levels (the top table is only partly used).</p></div></div>
+
+<h3>The other question type: the levels are fixed</h3>
+<p>Sometimes the levels are given and you're asked how many virtual pages fit. A fixed number of levels can only index so many VPN bits: <strong>levels × bits per level</strong>. The address width allows its own maximum. The answer is whichever is <strong>smaller</strong>.</p>
+<p><strong>Example.</strong> Addresses at most 32 bits, 2 levels, 2048-byte pages, 4-byte PTEs. Per table: 2048 ÷ 4 = 512 → 9 bits, so 2 levels index 18 bits. The address allows 32 − 11 = 21 VPN bits. Smaller is 18: <strong>2<sup>18</sup> = 262,144</strong> virtual pages.</p>
+<div class="callout"><span class="label">The metadata-bits distractor</span>If the question also says "each PTE needs k metadata bits", that limits the <strong>PPN</strong> (PTE bits − k), so it limits <em>physical</em> memory, not virtual pages. A 4-byte PTE with 12 metadata bits leaves a 20-bit PPN; with 4 KB pages that's 2<sup>32</sup> bytes of RAM at most.</div>
+<div class="quiz numeric" data-answer="65536"><p class="q">Addresses at most 30 bits, 2 levels, 512-byte pages, 2-byte PTEs, and 6 bits of metadata per PTE. Max virtual pages?</p><div class="why"><p>Per table 512 ÷ 2 = 256 → 8 bits; 2 levels → 16 bits. The address allows 30 − 9 = 21 bits. Smaller: 16, so 2<sup>16</sup> = 65,536. The 6 metadata bits only limit the PPN.</p></div></div>
+<div class="quiz numeric" data-answer="1024"><p class="q">Addresses at most 20 bits, 2 levels, 1024-byte pages, 2-byte PTEs. Max virtual pages?</p><div class="why"><p>Per table 512 → 9 bits; 2 levels → 18 bits. But the address allows only 20 − 10 = 10 VPN bits. Smaller: 10, so 2<sup>10</sup> = 1,024. This time the address width is the limit.</p></div></div>
+<p><strong>Random drill (both types):</strong></p>
+<div id="d-levels"></div>
+
+<h2>3 · x86-64, concretely</h2>
+<div class="table-scroll"><table class="data">
+<tr><th>Thing</th><th>x86-64 value</th></tr>
+<tr><td>Virtual address used</td><td>48 bits (the top 16 must copy bit 47)</td></tr>
+<tr><td>Page size</td><td>4 KB → 12 offset bits</td></tr>
+<tr><td>PTE size</td><td>8 bytes → 512 per table → 9 bits per level</td></tr>
+<tr><td>Levels</td><td>4 (9 + 9 + 9 + 9 + 12 = 48)</td></tr>
+<tr><td>CR3 register</td><td>holds the <strong>physical</strong> address of the top-level table of the <em>running</em> process. The OS changes CR3 when it switches processes (privileged).</td></tr>
+</table></div>
+<p class="cite">Source: <a href="https://csapp.cs.cmu.edu/">CS:APP 3e §9.7</a> (Core i7 address translation); Intel SDM vol. 3, ch. 4.</p>
+<div class="callout"><span class="label">Level numbering (confirmed by slide 5.4)</span><strong>CR3 → L1 → L2 → L3 → L4 → data page.</strong> The L1 index is bits 39–47, L2 is 30–38, L3 is 21–29, L4 is 12–20, and the offset is 0–11. So a level-4 PTE holds a data page's PPN, and level 1–3 PTEs hold the PPN of the next page table. (Intel's manuals number them the other way round; ignore that for the quiz.)</div>
+
+<h3>Where does each piece live?</h3>
+<div class="table-scroll"><table class="data">
+<tr><th>Information</th><th>Found in</th></tr>
+<tr><td>A <em>mapping</em> from a VPN to a PPN (both halves together)</td><td><strong>only the TLB</strong> (course key, R5.12). A PTE stores just the PPN: the VPN is <em>where</em> the PTE sits in the table, not something written inside it</td></tr>
+<tr><td>The PPN of a data page</td><td>a <strong>level 4 PTE</strong> (and the TLB, if it was used recently)</td></tr>
+<tr><td>Where the next table is</td><td>a PTE from a level <strong>less than 4</strong></td></tr>
+<tr><td>Where the top table is</td><td>the <strong>CR3</strong> register</td></tr>
+<tr><td>A process's stack, heap, code</td><td><strong>in the process's address space</strong> (pages that were swapped out sit on disk for now)</td></tr>
+<tr><td>Read/write/user permissions</td><td>metadata bits in the PTEs (and copied into the TLB)</td></tr>
+</table></div>
+<div class="quiz" data-answer="3"><p class="q">Where can you find a mapping from a VPN to a PPN? Select all.</p><ol class="opts"><li>the CR3 register</li><li>a level 4 PTE</li><li>a level 2 PTE</li><li>the TLB</li></ol><div class="why"><p>Only a TLB entry stores the VPN <em>and</em> the PPN together. A level-4 PTE stores only the PPN, because the VPN is used to find the PTE, not stored in it. This is the PrairieLearn key for R5.12. CR3 holds only where the top table is.</p></div></div>
+
+<h2>4 · The file-system twin</h2>
+<p>A learning goal asks you to compare multi-level page tables with a file's multi-level index (Quiz 4). They solve the same problem, mapping a big, sparse number space onto fixed-size blocks, with the same tree:</p>
+<div class="table-scroll"><table class="data">
+<tr><th>Virtual memory</th><th>File system</th></tr>
+<tr><td>virtual address</td><td>offset in the file</td></tr>
+<tr><td>VPN</td><td>logical block number (LBN)</td></tr>
+<tr><td>page offset</td><td>offset inside the block</td></tr>
+<tr><td>PPN</td><td>physical block number (PBN)</td></tr>
+<tr><td>CR3 / top-level page table</td><td>the inode</td></tr>
+<tr><td>upper-level page tables</td><td>indirect blocks</td></tr>
+<tr><td>translating VA → PA</td><td>mapping an LBN to a PBN through the index</td></tr>
+<tr><td>TLB (cache of recent translations)</td><td>a cache of recently used inodes / index blocks in memory</td></tr>
+<tr><td>page fault, swap a page in from disk</td><td>reading a block from disk into memory</td></tr>
+<tr><td>swap a dirty page out to disk</td><td>writing a dirty block back to disk</td></tr>
+</table></div>
+<p><strong>Differences:</strong> the page-table walk is done by <em>hardware</em> on every memory access, while the file index is walked by <em>OS software</em>. x86 page tables always have the same depth; a hybrid inode has direct pointers and gets deeper only for large files. PTEs carry permission bits for every page; a file has one set of permissions in its inode. And each process has its own page tables.</p>
+<div class="callout"><span class="label">R5.13 (real options)</span>The dropdown offers: mapping a file offset to an LBN · evicting a block from the buffer cache · reading a block from disk · looking up a PBN in a file index · None of the above. Key: swap out → evicting from the buffer cache; swap in → reading a block from disk; VA → PA → looking up a PBN in a file index; <strong>PTE → TLB → None of the above</strong>.</div>
+
+<h2>Read next</h2>
+<p class="cite">Primary source: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-smalltables.pdf">OSTEP ch. 20, "Paging: Smaller Tables"</a>, section 20.3 (multi-level page tables), including the worked example.</p>
+<ol class="cite" style="list-style:none;padding:0">
+<li id="s1">[1] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf">OSTEP ch. 18, Paging: Introduction</a>, §18.2 (what's in a PTE)</li>
+<li id="s2">[2] <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-smalltables.pdf">OSTEP ch. 20, Paging: Smaller Tables</a></li>
+</ol>
+<p class="ask">If the levels-vs-bits counting doesn't click yet, ask me in the terminal and we'll walk through more.</p>
+
+<nav class="lesson-nav"><a href="0002-pages-and-the-tlb.html">← Lesson 2: Pages and the TLB</a><a href="0004-faults-and-the-slides.html">Lesson 4: Faults →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm.js"></script>
+<script>VM.levels(document.getElementById('d-levels'));</script>
+</body>
+</html>
