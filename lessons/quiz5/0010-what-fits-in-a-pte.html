@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Fits in a PTE</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Quiz 5 prep · Lesson 10</div>
+  <h1>What Fits in a PTE</h1>
+  <p class="subtitle">I30.3–I30.5 ask three questions that look alike: how many physical pages a PTE can name (overlap allowed, or x86-aligned), and how many virtual-address bits a flat table leaves unused. Each has a one-line recipe. About 10 minutes.</p>
+</header>
+
+<h2>1 · A PTE is a box of bits</h2>
+<p>A 2-byte PTE is 16 bits. Some of them are <strong>metadata</strong> (valid, R/W/X, user/supervisor…). The rest hold the <strong>PPN</strong>. How many PPN bits you get depends on <em>where</em> the PPN is allowed to sit.</p>
+
+<div class="table-scroll"><table class="data">
+<tr><th>Question says…</th><th>PPN bits</th><th>Example (2-byte PTE, 5 metadata bits)</th></tr>
+<tr><td><strong>may overlap</strong> offset positions / "no unused bits" (I30.3)</td><td>PTE bits − metadata</td><td>16 − 5 = 11 → 2<sup>11</sup> = 2048 pages</td></tr>
+<tr><td><strong>must not overlap</strong> offset positions / "like x86" (I30.4)</td><td>PTE bits − <strong>offset bits</strong> (or − metadata, if that's larger)</td><td>128-byte pages → offset 7: 16 − 7 = 9 → 2<sup>9</sup> = 512 pages</td></tr>
+</table></div>
+
+<p><strong>Why the aligned rule (I30.4, where you answered 2048):</strong> on x86 the PTE is laid out like a physical address. The PPN sits in the <em>same</em> bit positions it will have in the address, above the offset. So the low "offset-sized" slice of the PTE can't hold PPN bits. It holds the metadata, plus any bits left over that go unused.</p>
+<pre><code>aligned, 16-bit PTE, 128-byte pages (offset = 7 bits)
+ 15                 7 6             0
+[      PPN: 9 bits   | 5 meta + 2 unused ]
+
+overlap allowed, same PTE
+ 15                    5 4         0
+[      PPN: 11 bits     | 5 meta    ]</code></pre>
+
+<div class="quiz numeric" data-id="F1" data-answer="67108864"><p class="q">F1 PTEs are 4 bytes, each needs 6 bits of metadata, and the page number <strong>may</strong> overlap offset positions. Maximum number of physical pages?</p><div class="why"><p>32 − 6 = 26 → 2<sup>26</sup> = 67,108,864. The page size doesn't matter in this version.</p></div></div>
+<div class="quiz numeric" data-id="F2" data-answer="16777216"><p class="q">F2 PTEs are 4 bytes, 5 bits of metadata, <strong>256-byte</strong> pages, and the page number must <strong>not</strong> overlap offset positions. Maximum number of physical pages?</p><div class="why"><p>Offset = 8 bits, so the low 8 PTE bits are reserved (5 metadata + 3 unused). 32 − 8 = 24 → 2<sup>24</sup> = 16,777,216.</p></div></div>
+<div class="quiz numeric" data-id="F3" data-answer="32"><p class="q">F3 Same machine as F2. Maximum physical memory is 2<sup>n</sup> bytes. n = ?</p><div class="why"><p>2<sup>24</sup> pages × 2<sup>8</sup> bytes = 2<sup>32</sup>. When the PTE is aligned, PPN + offset = all the PTE bits: the PTE is a physical address with metadata in the offset slot.</p></div></div>
+<div class="quiz numeric" data-id="F4" data-answer="512"><p class="q">F4 <span class="tag">twist</span> 2-byte PTEs, <strong>7</strong> bits of metadata, <strong>32-byte</strong> pages, aligned (no overlap with the offset). Maximum physical pages?</p><div class="why"><p>The offset is only 5 bits, but metadata needs 7, so 7 low bits are reserved. 16 − 7 = 9 → 512. Reserve whichever is larger.</p></div></div>
+
+<h2>2 · Unused virtual-address bits (I30.5)</h2>
+<p>A <strong>flat</strong> table that fits in <strong>one page</strong> can hold only page ÷ PTE entries, which is one per virtual page. That decides how many VPN bits are actually usable. Everything above VPN + offset is unused.</p>
+<p class="callout"><span class="label">Recipe</span>VPN bits = log₂(page ÷ PTE) · offset = log₂ page · <strong>unused = VA bits − VPN − offset</strong>. Metadata plays no part.</p>
+<p><strong>I30.5 worked:</strong> 20-bit VA, 512-byte pages, 4-byte PTEs. 512 ÷ 4 = 128 PTEs → 7 VPN bits. Offset = 9. Used 16, so <strong>20 − 16 = 4 unused</strong>.</p>
+
+<div class="quiz numeric" data-id="F5" data-answer="9"><p class="q">F5 24-bit virtual addresses, a flat table in one page, 256-byte pages, 2-byte PTEs, 5 bits of metadata. How many bits of the virtual address are unused?</p><div class="why"><p>256 ÷ 2 = 128 → 7 VPN bits. Offset 8. 24 − 15 = 9.</p></div></div>
+<div class="quiz numeric" data-id="F6" data-answer="11"><p class="q">F6 32-bit virtual addresses, a flat table in one page, 4096-byte pages, 8-byte PTEs. Unused bits?</p><div class="why"><p>4096 ÷ 8 = 512 → 9 VPN bits. Offset 12. 32 − 21 = 11. (That's why real machines use several levels: one flat page can't cover the whole address.)</p></div></div>
+<div class="quiz" data-id="F7" data-answer="0"><p class="q">F7 In which of these questions does the number of metadata bits change the answer?</p><ol class="opts"><li>max physical pages, overlap allowed</li><li>unused bits for a flat page table</li><li>max virtual pages, multi-level table</li><li>number of levels of page tables</li></ol><div class="why"><p>Only the PPN questions. With overlap allowed, metadata is subtracted directly. When aligned, it matters only if it is bigger than the offset (F4). Virtual-side questions (unused bits, max virtual pages, levels) never use it: it's a distractor there, as in R5.11.</p></div></div>
+
+<h2>3 · Endless variants</h2>
+<p>A mix of all three kinds with new numbers. Keep going until you get <strong>3 in a row</strong>.</p>
+<div id="d-pte"></div>
+
+<h2>Score</h2>
+<div id="score"></div>
+
+<p class="cite">Primary source: PrairieLearn I30 (VM: Page Tables), especially I30.3–I30.5, whose keys this lesson follows. For x86 PTE layout: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf">OSTEP ch. 18</a>, figure 18.5 (an x86 PTE).</p>
+<p class="ask">If a variant on PrairieLearn doesn't match these recipes, paste it here and we'll work through it.</p>
+
+<nav class="lesson-nav"><a href="0009-quiz-style-harder.html">← Lesson 9: Quiz-style, harder</a><a href="index.html">Quiz 5 plan →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm3.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+Score.mount(document.getElementById('score'));
+VM3.pte(document.getElementById('d-pte'));
+</script>
+</body>
+</html>

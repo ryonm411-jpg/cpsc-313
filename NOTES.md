@@ -83,3 +83,9 @@
 - Lesson 8: 13/16, missed A3 (exec output), B6 (one L2 PTE = 30), B8 (privileged: CR3 + interrupts).
 - Fixed 0003 + 0005 (D6 → TLB only; D9–D12 real options) + cheat sheet. quiz.js gained a "numeric text" hex mode (exact digits, | alternatives).
 - Built quiz5/0009-quiz-style-harder.html (49 Qs mirroring R5.2–R5.13 + I17.1 + slides; drills VM.translate/fork/levels). Checked: fork 3-iter child 7/7, parent 7/4; 16 KB VA 0xadf05a5c → PA fa5a5c; unaligned array 3 faults; levels 6/5/8. UNCONFIRMED twists: halt in user mode traps, printf/malloc not guaranteed, PPN-bits-from-metadata stretch.
+
+## 2026-12-04 — I30.3–I30.5 (PL keys)
+- I30.3 (overlap allowed): PPN bits = 8·PTE − metadata (2 B, 5 meta → 2048). I30.4 (x86-aligned, no overlap with offset): low offset-bits positions reserved → 16 − 7 = 9 → 512; student answered 2048. I30.5 (flat table in one page, 20-bit VA, 512 B pages, 4 B PTE): unused = 20 − 7 − 9 = 4 (my answer; student hadn't submitted).
+- ASSUMPTION: aligned case with metadata > offset reserves max(meta, offset) bits (not confirmed by PL).
+- Built quiz5/0010-what-fits-in-a-pte.html + assets/vm3.js (VM3.pte; calc matches I30.3/4/5; 3000 builds OK). Cheat sheet updated.
+- Student works on another device too: always commit AND push learn/ after every change.
