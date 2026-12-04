@@ -92,3 +92,8 @@
 - ASSUMPTION: aligned case with metadata > offset reserves max(meta, offset) bits (not confirmed by PL).
 - Built quiz5/0010-what-fits-in-a-pte.html + assets/vm3.js (VM3.pte; calc matches I30.3/4/5; 3000 builds OK). Cheat sheet updated.
 - Student works on another device too: always commit AND push learn/ after every change.
+
+## 2026-12-04 (later) — Lesson 11: quiz-likely round two
+- Student asked for more quiz-likely practice in the formats of the questions they reported. Built quiz5/0011-round-two-quiz-likely.html: 59 Qs, all-new numbers, mirroring R5.2/3/5–13, I17.1, I30.3–5 and the slide 5.3–5.5 counting, plus a fault-outcome match, exec-keeps and VIPT max size. Four endless drills (VM.translate/fork/levels, VM3.pte).
+- Checked in node: fork-with-break 3 lines/3 printers; parent-breaks chain 3 lines/4 procs; fork-then-end 7 lines; 8 KB TLB PA b677a4; faults 13; levels 5 and 4; max pages 65536 / 524288.
+- UNCONFIRMED: 11c (PPN of a code page = L4 PTE + TLB) and the VIPT question (32 KB) are my reasoning, not PL keys.
