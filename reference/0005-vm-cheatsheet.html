@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz 5 Cheat Sheet</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 5 · Reference</div>
+  <h1>Processes and Virtual Memory</h1>
+  <p class="subtitle">For studying only. Before you open it, write as much of it as you can from memory, then check against it. Built from slides 5.1–5.5.</p>
+</header>
+
+<h2>Powers of two</h2>
+<table class="data">
+<tr><td>KB · MB · GB · TB</td><td>2<sup>10</sup> · 2<sup>20</sup> · 2<sup>30</sup> · 2<sup>40</sup></td></tr>
+<tr><td>8 GB</td><td>2<sup>3</sup> × 2<sup>30</sup> = 2<sup>33</sup> (multiply the number in front into the power)</td></tr>
+<tr><td>page size → offset bits</td><td>4 KB → 12 (3 hex digits) · 8 KB → 13 · 16 KB → 14 · 64 KB → 16 (4 hex digits)</td></tr>
+</table>
+
+<h2>Address bits</h2>
+<table class="data">
+<tr><td>offset</td><td>log₂ page size</td></tr>
+<tr><td>VPN</td><td>VA bits − offset</td></tr>
+<tr><td>PPN</td><td>PA bits − offset · or log₂(DRAM bytes) − offset</td></tr>
+<tr><td>PA</td><td>PPN then the same offset (the offset never changes)</td></tr>
+</table>
+
+<h2>Multi-level page tables</h2>
+<table class="data">
+<tr><td>PTEs per table</td><td>page size ÷ PTE size → bits per level = log₂ of that</td></tr>
+<tr><td>levels</td><td>⌈VPN bits ÷ bits per level⌉ (round <strong>up</strong>)</td></tr>
+<tr><td>max virtual pages</td><td>2<sup>min(levels × bits per level, VA bits − offset)</sup>. The answer is a count of pages, not a number of bits</td></tr>
+<tr><td>x86-64</td><td>48-bit VA, 4 KB pages, 8-byte PTEs → 9 bits/level, 4 levels. CR3 → L1 → L2 → L3 → L4 (leaf) → page</td></tr>
+<tr><td>reach of one entry</td><td>L4 entry 2<sup>12</sup> · L3 entry 2<sup>21</sup> · L2 entry 2<sup>30</sup> · L1 entry 2<sup>39</sup></td></tr>
+<tr><td>reach of a whole table</td><td>9 bits more than one of its entries: L4 table 2<sup>21</sup> · L3 table 2<sup>30</sup> · L2 table 2<sup>39</sup> · L1 table 2<sup>48</sup></td></tr>
+<tr><td>who holds a table's PPN</td><td>an entry one level up (L1's is in CR3). An L4 PTE holds a data page's PPN</td></tr>
+<tr><td>file-system twin</td><td>CR3 ≈ inode · page tables ≈ indirect blocks · VPN ≈ LBN · PPN ≈ PBN</td></tr>
+</table>
+
+<h2>Faults</h2>
+<table class="data">
+<tr><td>page never allocated</td><td>segfault: the OS kills the process</td></tr>
+<tr><td>swapped out (P = 0)</td><td>page fault: the OS reads it from disk, fixes the PTE, re-runs the instruction</td></tr>
+<tr><td>write to a copy-on-write page</td><td>the OS copies the page, makes it writable, re-runs the write</td></tr>
+<tr><td>write to a truly read-only page</td><td>protection fault: the process is killed. This applies to the OS too: no W means a write faults</td></tr>
+<tr><td>user touches a supervisor page</td><td>fault</td></tr>
+<tr><td>counting faults</td><td>one per <em>page touched</em>: ⌈bytes ÷ page⌉, or count the pages a stride lands on</td></tr>
+</table>
+
+<h2>Processes</h2>
+<table class="data">
+<tr><td>fork</td><td><strong>new</strong> PID, <strong>same</strong> program (copy). The child gets 0 and the parent gets the child's PID. Both continue after the fork</td></tr>
+<tr><td>exec</td><td><strong>same</strong> PID, <strong>new</strong> program. Never returns if it succeeds</td></tr>
+<tr><td>counting forks</td><td>processes = 1 + number of fork calls. Draw the tree, then walk every process to its <code>printf</code>, including the original</td></tr>
+<tr><td>goes to the OS</td><td>system calls (read, write, open, exit…), exceptions (÷0, page fault), interrupts (timer, keyboard)</td></tr>
+<tr><td>stays in user mode</td><td>arithmetic, TLB/cache hits, ordinary library calls (strlen), touching its own memory</td></tr>
+<tr><td>privileged</td><td>disable interrupts, halt, change the trap table, change page tables or CR3</td></tr>
+<tr><td>isolation</td><td>each process has its own page tables, and only the OS can change them</td></tr>
+</table>
+
+<h2>File-system carry-over</h2>
+<table class="data">
+<tr><td>p</td><td>block size ÷ address size</td></tr>
+<tr><td>blocks reached</td><td>single p · double p² · triple p³ (counts, not bits)</td></tr>
+<tr><td>names</td><td>V6: 14 characters, fixed 16-byte entry · ext2: variable length</td></tr>
+</table>
+
+<p class="cite">Sources: slides 5.1–5.5; <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/">OSTEP</a> ch. 5 (fork/exec), 18–20 (paging, TLBs, multi-level tables). Lessons: <a href="../lessons/quiz5/index.html">Quiz 5 plan</a>.</p>
+</main>
+</body>
+</html>

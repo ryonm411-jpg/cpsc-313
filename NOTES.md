@@ -72,3 +72,7 @@
 - Not reached: Q21–Q28.
 - Student also studies with another AI chat; it taught the same "address bar" reach rule. Its gloss of "the OS faulting on a write" was off (it means the OS writing to a page with no W faults).
 - Built quiz5/0007-fix-your-misses.html + assets/fork2.js (fork simulator that explores both sides of each fork; checked against Q1/Q11/Q20).
+
+## 2026-12-03 (later) — Lesson 6 full run 24/28; final pass
+- Misses: Q20 fork+break (3 vs 4), Q25 execve, Q27 8 GB → PPN (26 vs 21), Q28 double indirect count (9 = bits vs 262,144). Everything else right.
+- Built quiz5/0008-final-pass.html (15 Qs: A = fresh variants of the 4 misses, B = spaced re-test of the 2026-12-02 misses) and reference/0005-vm-cheatsheet.html. Started learning-records/ (0001). Answers checked by hand: A1 5, A2 4 (parent-breaks chain), A5 18, A6 17, A7 1048576, A8 2097152, B1 3, B2 3, B3 4, B4 65536, B5 12, B6 30.
