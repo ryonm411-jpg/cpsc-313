@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz 4 Retake: Variations</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Unit 4 · Quiz 4 retake · Lesson 14</div>
+  <h1>Quiz 4 Retake: Variations</h1>
+  <p class="subtitle">The retake may change the details, so this page does. It covers MSI instead of MESI, XM vs Hybrid with different designs, a fork/dup counting puzzle built to a target answer, and every R4.4 redirection variant. Each question checks itself as soon as you answer.</p>
+</header>
+
+<div class="callout key">
+  <span class="label">How to use this page</span>
+  Answer each question <strong>from memory before</strong> you look at any rule box, then read the "why". A recap of the recipes is in <a href="0013-retake-replay.html">Lesson 13</a> and the <a href="../../reference/0004-filesystem-cheatsheet.html">file-system cheat sheet</a>. About 30 minutes.
+</div>
+
+<nav class="callout">
+  <span class="label">Jump to</span>
+  <a href="#msi">1 · MSI, 3 cores</a> · <a href="#xm">2 · XM vs Hybrid, new designs</a> · <a href="#fd">3 · fork/dup to a target</a> · <a href="#redir">4 · Redirection (R4.4) variants</a>
+</nav>
+
+<!-- ============================================================ MSI -->
+<h2 id="msi">1 · MSI with three cores</h2>
+
+<p>MSI is MESI <strong>without the E state</strong>. Only two things change:</p>
+<div class="table-scroll"><table class="data">
+<tr><th>Situation</th><th>MESI</th><th>MSI</th></tr>
+<tr><td>Read while I, and nobody else has the line</td><td>I → <strong>E</strong></td><td>I → <strong>S</strong></td></tr>
+<tr><td>Write right after a lone read</td><td>E → M, silent (no bus message)</td><td>S → M, <strong>must broadcast an invalidate</strong></td></tr>
+<tr><td>Everything else</td><td colspan="2">Same as MESI. A read when someone holds M makes that core write back, and both end up S. A write sends every other core to I. A hit changes nothing.</td></tr>
+</table></div>
+
+<h3>Practice A: forward trace</h3>
+<p>All three cores start at <code>I I I</code>. Type the states after each step as C1 C2 C3, for example <code>ISI</code>.</p>
+<div class="quiz numeric text" data-placeholder="e.g. ISI" data-answer="ISI"><p class="q">A1 · Core 2 reads.</p><div class="why"><p>Core 2 is alone, but MSI has no E, so it goes to S: <code>I S I</code>.</p></div></div>
+<div class="quiz numeric text" data-placeholder="e.g. ISI" data-answer="ISS"><p class="q">A2 · Then Core 3 reads.</p><div class="why"><p>Core 3 goes I → S. Core 2 is already S and stays S: <code>I S S</code>.</p></div></div>
+<div class="quiz numeric text" data-placeholder="e.g. ISI" data-answer="IIM"><p class="q">A3 · Then Core 3 writes.</p><div class="why"><p>The writer goes to M and everyone else to I: <code>I I M</code>.</p></div></div>
+<div class="quiz numeric text" data-placeholder="e.g. ISI" data-answer="IIM"><p class="q">A4 · Then Core 3 reads.</p><div class="why"><p>Core 3 already has the line in M, so this is a hit: <code>I I M</code>.</p></div></div>
+<div class="quiz numeric text" data-placeholder="e.g. ISI" data-answer="IMI"><p class="q">A5 · Then Core 2 writes.</p><div class="why"><p>Core 3 writes back and goes M → I. Core 2 goes to M: <code>I M I</code>.</p></div></div>
+<div class="quiz numeric text" data-placeholder="e.g. ISI" data-answer="SSI"><p class="q">A6 · Then Core 1 reads.</p><div class="why"><p>Core 2 was M, so it writes back and drops to S. Core 1 gets S: <code>S S I</code>.</p></div></div>
+
+<h3>Practice B: which operation caused this?</h3>
+<div class="quiz" data-answer="0"><p class="q">B1 · MSI: <code>I I I</code> → <code>S I I</code></p><ol class="opts"><li>Core 1 reads</li><li>Core 1 writes</li><li>Core 2 reads</li><li>A cache hit</li></ol><div class="why"><p>Core 1 went I → S, so it read. In MESI this step would have given <code>E I I</code>.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">B2 · MSI: <code>S I I</code> → <code>I I M</code></p><ol class="opts"><li>Core 1 reads</li><li>Core 1 writes</li><li>Core 3 writes</li><li>Core 3 reads</li></ol><div class="why"><p>One core is M and every other core is I, so the M core (Core 3) wrote.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">B3 · MSI: <code>I I M</code> → <code>I S S</code></p><ol class="opts"><li>Core 3 reads</li><li>Core 2 reads</li><li>Core 2 writes</li><li>A cache hit</li></ol><div class="why"><p>Core 2 went I → S, so it read. Core 3 held M, so it wrote back and dropped to S.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">B4 · MSI: <code>I S S</code> → <code>I S S</code></p><ol class="opts"><li>Core 1 reads</li><li>Core 2 writes</li><li>Core 3 writes</li><li>A cache hit</li></ol><div class="why"><p>Nothing changed, so it was a hit: a read by Core 2 or Core 3. A write would have produced an M.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">B5 · MSI: <code>S I I</code> → <code>M I I</code>. What happened, and what goes on the bus?</p><ol class="opts"><li>Core 1 read; no bus message</li><li>Core 1 wrote; invalidate is sent</li><li>Core 1 wrote; no bus message</li><li>Core 1 read; write-back is sent</li></ol><div class="why"><p>S → M is a write. In MSI a core in S can't know it's alone, so it must broadcast an invalidate. The silent upgrade only exists for MESI's E → M.</p></div></div>
+
+<!-- ============================================================ XM -->
+<h2 id="xm">2 · XM vs Hybrid, with new designs</h2>
+<div class="callout">
+  <span class="label">The method</span>
+  p = block size ÷ PBN size. IOs to read a block with nothing cached = 1 (inode) + index blocks on the path + 1 (data).<br>
+  <strong>XM:</strong> the index levels are set by the whole file. A 1-block file needs 0, up to p blocks needs 1, up to p² needs 2.<br>
+  <strong>Hybrid:</strong> the levels depend on the block's LBN: direct 0, indirect 1, double 2.<br>
+  Fewer IOs reads first. Equal counts mean <em>Same</em>. A number you can't compute means <em>Unable</em>.
+</div>
+
+<h3>Design A: the hybrid has no triple</h3>
+<p>1 KB (1024-byte) blocks, 4-byte PBNs. Hybrid: <strong>10 direct, 1 indirect, 1 double, no triple</strong>. XM: at most <strong>3 levels</strong>.</p>
+<div class="quiz numeric" data-answer="256"><p class="q">A0 · What is p?</p><div class="why"><p>1024 ÷ 4 = 256.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">A1 · An 8 KB file. Who reads any block first?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>8 blocks. XM needs 1 level, so 3 IOs. The hybrid reaches every block through a direct pointer, so 2 IOs.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">A2 · A 400 KB file. Who reads the <em>first</em> block first?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>400 blocks is more than 256, so XM needs 2 levels: 4 IOs. The hybrid reads LBN 0 through a direct: 2 IOs.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">A3 · The same 400 KB file. Who reads the <em>last</em> block first?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>LBN 399 − 10 = 389, which is ≥ 256, so it falls under the double: 4 IOs. XM also needs 4.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">A4 · A 40 MB file. Who reads the last block first?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>40,960 blocks ≤ 256² = 65,536, so XM needs 2 levels: 4 IOs. LBN 40,959 is in the hybrid's double: also 4.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">A5 · Who can store the largest file?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>XM: 256³ blocks = 16 GB. The hybrid: 10 + 256 + 65,536 = 65,802 blocks ≈ 64 MB. With no triple, the hybrid <strong>loses</strong>. "The hybrid is never worse" only applies to read speed.</p></div></div>
+<div class="quiz numeric" data-answer="10241"><p class="q">A6 · The hybrid's s for the indirect: the smallest file size in bytes that needs the indirect.</p><div class="why"><p>The 10 directs hold 10 × 1024 bytes. One byte more needs the indirect: 10,241. (XM's is 1,025, so the hybrid's s is larger.)</p></div></div>
+<div class="quiz numeric" data-answer="272385"><p class="q">A7 · The hybrid's s for the double, in bytes.</p><div class="why"><p>(10 + 256) × 1024 + 1 = 272,385. XM's is 256 × 1024 + 1 = 262,145. The hybrid's is larger.</p></div></div>
+
+<h3>Design B: two indirects, XM depth not given</h3>
+<p>4 KB blocks, 4-byte PBNs (p = 1024). Hybrid: <strong>4 direct, 2 indirect, 1 double</strong>. XM: depth <strong>not stated</strong>.</p>
+<div class="quiz" data-answer="2"><p class="q">B1 · A 20 KB file. Who reads the last block first?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>5 blocks. XM needs 1 level: 3 IOs. LBN 4 − 4 = 0 is the first entry of the first indirect: also 3.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">B2 · A 4 MB file. Who reads the last block first?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>1024 blocks ≤ p, so XM needs 1 level: 3 IOs. LBN 1023 − 4 = 1019 is in the first indirect: 3 IOs.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">B3 · An 8 MB file. Who reads the last block first?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>2048 blocks is more than 1024, so XM needs 2 levels: 4 IOs. LBN 2047 − 4 = 2043 falls in the <strong>second indirect</strong> (entries 1024–2047): 3 IOs. The extra indirect keeps the hybrid one level shallower.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">B4 · Who can store the largest file?</p><ol class="opts"><li>XM</li><li>Hybrid</li><li>Same</li><li>Unable</li></ol><div class="why"><p>XM's depth isn't given, so its maximum can't be computed.</p></div></div>
+<div class="quiz numeric" data-answer="8404993"><p class="q">B5 · The hybrid's s for the double, in bytes.</p><div class="why"><p>The directs and both indirects cover 4 + 2 × 1024 = 2052 blocks, so s = 2052 × 4096 + 1 = 8,404,993. XM's is 1024 × 4096 + 1 = 4,194,305.</p></div></div>
+
+<!-- ============================================================ FD -->
+<h2 id="fd">3 · fork/dup to a target answer</h2>
+<p>As on the quiz: count fds <strong>from 3 up</strong>, and leave the child's box <strong>blank</strong> when it matches the parent's (blank is typed here as <strong>−1</strong>). <code>a.txt</code> is 150 bytes.</p>
+<pre>char buff[100];
+int fda = open("a.txt", O_RDONLY);
+int fdb = dup(fda);
+int fdc = dup(fdb);
+int child = fork();
+if (child &gt; 0) {          // parent
+    dup(fda);
+    dup2(fdb, 9);
+    fdc = dup(fdc);
+    dup(fdb);
+} else {                  // child
+    dup2(fda, 4);
+    dup(fdc);
+    dup2(fdb, 8);
+    dup(fda);
+}
+read(fda, buff, 79);      // both processes</pre>
+<div class="quiz numeric" data-answer="7"><p class="q">3a · How many fds (3 and up) does the parent have?</p><div class="why"><p>Before the fork, both processes have 3, 4 and 5, all pointing at E1. The parent then adds <code>dup</code> → 6, <code>dup2(…, 9)</code> → 9, <code>dup</code> → 7 (the lowest free number, not 10), and <code>dup</code> → 8. That's fds 3–9, so <strong>7</strong>.</p></div></div>
+<div class="quiz numeric" data-answer="6"><p class="q">3b · How many fds (3 and up) does the child have?</p><div class="why"><p><code>dup2(fda, 4)</code> is the <strong>trap</strong>: fd 4 is already open, so it's closed and pointed at E1 again, a net change of 0. Then <code>dup</code> → 6, <code>dup2(…, 8)</code> → 8, and <code>dup</code> → 7. That's fds 3–8, so <strong>6</strong>.</p></div></div>
+<div class="quiz numeric" data-answer="1"><p class="q">3c · The parent's open-file-table entries?</p><div class="why"><p>There's only one <code>open</code> call. dup, dup2 and fork all share E1.</p></div></div>
+<div class="quiz numeric" data-answer="-1"><p class="q">3d · The child's open-file-table entries? (−1 = blank)</p><div class="why"><p>It's 1, the same as the parent, so the box is left blank.</p></div></div>
+<div class="quiz numeric" data-answer="-1"><p class="q">3e · The child's vnodes? (−1 = blank)</p><div class="why"><p>There's one file, so one vnode in both processes. The box is blank. The parent's on-disk inode count is also 1, and the child's is blank too.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">3f · What do the two <code>read(fda, buff, 79)</code> calls return?</p><ol class="opts"><li>79 and 79</li><li>79 and 0</li><li>79 and 71</li><li>71 and 0</li></ol><div class="why"><p>Both processes share E1's offset. The first read gets 79 and the next gets the remaining 150 − 79 = 71. The offset ends at 150.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">3g · Change the child's first line to <code>fdc = open("a.txt", O_RDONLY);</code>. What does the child report for OFT entries and vnodes?</p><ol class="opts"><li>OFT 1, vnodes 1</li><li>OFT 2, vnodes 1</li><li>OFT 2, vnodes 2</li><li>OFT 1, vnodes 2</li></ol><div class="why"><p>A new <code>open</code> makes a new OFT entry, even for the same file. It's the same file, though, so there's still one vnode and one inode. (The child now has 7 fds, and the parent's OFT count stays 1.)</p></div></div>
+<div class="callout">
+  <span class="label">How to build any target count</span>
+  OFT entries = the number of <code>open</code> calls. vnodes and inodes = the number of distinct files. fds = one per <code>open</code>, plus one per <code>dup</code>, plus one per <code>dup2</code> to an <em>unused</em> number. A <code>dup2</code> onto an fd that's already open adds nothing.
+</div>
+
+<!-- ============================================================ REDIR -->
+<h2 id="redir">4 · Redirection: every R4.4 variant</h2>
+<div class="callout key">
+  <span class="label">Your last attempt</span>
+  You chose <code>dup2(fileName, newFD)</code>, which scored 0%. The answer is <code>dup2(newFD, STDIN_FILENO)</code>. In <code>dup2(old, new)</code>, the fd in the second slot ends up pointing where the first points, so <strong>the standard stream always goes second</strong>. Both arguments are fds; <code>fileName</code> only appears in <code>open</code>. The third argument of <code>open</code> (the mode) is needed only with <code>O_CREAT</code>; otherwise choose N/A.
+  (<a href="https://man7.org/linux/man-pages/man2/dup.2.html">dup2 man page</a>, <a href="https://man7.org/linux/man-pages/man2/open.2.html">open man page</a>)
+</div>
+
+<h3>Pick the line</h3>
+<div class="quiz" data-answer="2"><p class="q">V1 · <code>command &lt; fileName</code>, line 2</p><ol class="opts"><li><code>dup2(fileName, newFD);</code></li><li><code>dup2(STDIN_FILENO, newFD);</code></li><li><code>dup2(newFD, STDIN_FILENO);</code></li><li><code>dup2(newFD, STDOUT_FILENO);</code></li></ol><div class="why"><p>stdin should become a copy of newFD, so stdin goes second.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">V2 · <code>command &gt; fileName</code> (create it, or erase it if it exists), line 1</p><ol class="opts"><li><code>open(fileName, O_WRONLY|O_CREAT, N/A)</code></li><li><code>open(fileName, O_WRONLY|O_CREAT|O_TRUNC, 0644)</code></li><li><code>open(fileName, O_WRONLY|O_CREAT|O_APPEND, 0644)</code></li><li><code>open(fileName, O_RDONLY|O_CREAT|O_TRUNC, 0644)</code></li></ol><div class="why"><p>It's write-only, <code>O_CREAT</code> creates the file, and <code>O_TRUNC</code> erases it. <code>O_CREAT</code> needs a mode, so 0644.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">V3 · <code>command &gt;&gt; fileName</code>, line 1</p><ol class="opts"><li><code>open(fileName, O_WRONLY|O_CREAT|O_TRUNC, 0644)</code></li><li><code>open(fileName, O_WRONLY|O_APPEND, 0644)</code></li><li><code>open(fileName, O_WRONLY|O_CREAT|O_APPEND, 0644)</code></li><li><code>open(fileName, O_RDONLY|O_APPEND, N/A)</code></li></ol><div class="why"><p><code>&gt;&gt;</code> adds to the end, so it uses <code>O_APPEND</code> instead of <code>O_TRUNC</code>. It still creates a missing file, so it keeps <code>O_CREAT</code> and 0644.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">V4 · <code>command 2&gt; fileName</code>, line 2</p><ol class="opts"><li><code>dup2(newFD, STDOUT_FILENO);</code></li><li><code>dup2(STDERR_FILENO, newFD);</code></li><li><code>dup2(newFD, STDIN_FILENO);</code></li><li><code>dup2(newFD, STDERR_FILENO);</code></li></ol><div class="why"><p><code>2&gt;</code> redirects fd 2, which is stderr, and it goes second.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">V5 · <code>command 2&gt;&gt; fileName</code>, line 1 and line 2</p><ol class="opts"><li><code>O_WRONLY|O_CREAT|O_APPEND, 0644</code> + <code>dup2(newFD, STDERR_FILENO)</code></li><li><code>O_WRONLY|O_CREAT|O_TRUNC, 0644</code> + <code>dup2(newFD, STDERR_FILENO)</code></li><li><code>O_WRONLY|O_CREAT|O_APPEND, 0644</code> + <code>dup2(newFD, STDOUT_FILENO)</code></li><li><code>O_WRONLY|O_CREAT|O_APPEND, N/A</code> + <code>dup2(STDERR_FILENO, newFD)</code></li></ol><div class="why"><p>The open is the same as for <code>&gt;&gt;</code>, and stderr goes second in <code>dup2</code>.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">V6 · <code>command 2&gt;&amp;1</code> (stderr goes wherever stdout currently goes). What code is needed?</p><ol class="opts"><li><code>open</code> then <code>dup2(newFD, STDERR_FILENO)</code></li><li>No open; <code>dup2(STDOUT_FILENO, STDERR_FILENO)</code></li><li>No open; <code>dup2(STDERR_FILENO, STDOUT_FILENO)</code></li><li><code>open</code> then <code>dup2(STDOUT_FILENO, newFD)</code></li></ol><div class="why"><p>No file is named, so line 1 is N/A. Make fd 2 a copy of fd 1: the copy (stderr) goes second.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">V7 · <code>command &amp;&gt; fileName</code> (both stdout and stderr go to the file). After the open, which calls follow?</p><ol class="opts"><li><code>dup2(newFD, STDOUT_FILENO)</code> only</li><li><code>dup2(STDOUT_FILENO, newFD)</code> twice</li><li><code>dup2(newFD, 1)</code> and <code>dup2(newFD, 2)</code></li><li><code>dup2(newFD, 2)</code> and <code>dup2(2, newFD)</code></li></ol><div class="why"><p>Point each stream at the file. (<code>dup2(newFD, 1)</code> then <code>dup2(1, 2)</code> also works.)</p></div></div>
+
+<h3>Spot the bug</h3>
+<div class="quiz" data-answer="0"><p class="q">S1 · For <code>&lt;</code>: <code>newFD = open(fileName, O_RDONLY, 0644);</code></p><ol class="opts"><li>Mode should be N/A</li><li>Should be O_WRONLY</li><li>Needs O_CREAT too</li><li>Nothing is wrong</li></ol><div class="why"><p>There's no <code>O_CREAT</code>, so the mode is ignored and the quiz expects N/A.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">S2 · For <code>&gt;</code>: <code>dup2(STDOUT_FILENO, newFD);</code></p><ol class="opts"><li>Wrong standard stream</li><li>Should use fileName</li><li>Arguments are reversed</li><li>Nothing is wrong</li></ol><div class="why"><p>This makes newFD point at the terminal, and stdout never moves.</p></div></div>
+<div class="quiz" data-answer="1"><p class="q">S3 · For <code>&gt;&gt;</code>: <code>open(fileName, O_WRONLY|O_CREAT|O_TRUNC, 0644)</code></p><ol class="opts"><li>Mode should be N/A</li><li>O_TRUNC should be O_APPEND</li><li>O_WRONLY should be O_RDONLY</li><li>Nothing is wrong</li></ol><div class="why"><p><code>O_TRUNC</code> erases the file, but <code>&gt;&gt;</code> keeps it and adds to the end.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">S4 · For <code>2&gt;</code>: <code>dup2(newFD, STDOUT_FILENO);</code></p><ol class="opts"><li>Wrong standard stream</li><li>Arguments are reversed</li><li>Should use fileName</li><li>Nothing is wrong</li></ol><div class="why"><p>2 is stderr, so the second argument should be <code>STDERR_FILENO</code>.</p></div></div>
+
+<h3>Harder, in case the retake goes further</h3>
+<div class="quiz" data-answer="1"><p class="q">H1 · Which process runs the redirection code?</p><ol class="opts"><li>The shell, before fork</li><li>The child, before exec</li><li>The child, after exec</li><li>The shell, after wait</li></ol><div class="why"><p>If the shell itself redirected, its own stdin or stdout would stay redirected. After exec, the shell's code is gone.</p></div></div>
+<div class="quiz" data-answer="2"><p class="q">H2 · <code>command 2&gt;&amp;1 &gt; out.txt</code>. Where does stderr go?</p><ol class="opts"><li>To out.txt</li><li>Nowhere, it's closed</li><li>To the terminal</li><li>To stdin</li></ol><div class="why"><p>Redirections run left to right. <code>dup2(1, 2)</code> runs first, while stdout is still the terminal, so stderr is the terminal. Only then does stdout move to the file. Compare <code>&gt; out.txt 2&gt;&amp;1</code>, where both go to the file.</p></div></div>
+<div class="quiz" data-answer="3"><p class="q">H3 · <code>cmd1 | cmd2</code> after <code>pipe(p)</code>. What does cmd1's child do?</p><ol class="opts"><li><code>dup2(p[0], STDIN_FILENO)</code></li><li><code>dup2(p[0], STDOUT_FILENO)</code></li><li><code>dup2(STDOUT_FILENO, p[1])</code></li><li><code>dup2(p[1], STDOUT_FILENO)</code></li></ol><div class="why"><p>cmd1 writes, so its stdout becomes the write end <code>p[1]</code>. cmd2 does <code>dup2(p[0], STDIN_FILENO)</code>. Remember 0 is read, the same way fd 0 is stdin.</p></div></div>
+<div class="quiz" data-answer="0"><p class="q">H4 · After <code>dup2(newFD, STDOUT_FILENO)</code>, what is a sensible third line?</p><ol class="opts"><li><code>close(newFD);</code></li><li><code>close(STDOUT_FILENO);</code></li><li><code>close(fileName);</code></li><li><code>dup(newFD);</code></li></ol><div class="why"><p>fd 1 now refers to the file's OFT entry, so the extra fd can go. Closing it doesn't close the file.</p></div></div>
+
+<h2>Before the retake</h2>
+<ol class="steps">
+  <li>Redo any question you missed tomorrow, from memory. A day's gap is what makes it stick.</li>
+  <li>On paper, write the redirection table (<code>&lt;</code>, <code>&gt;</code>, <code>&gt;&gt;</code>, <code>2&gt;</code>, <code>2&gt;&amp;1</code>) without looking, then check it against section 4.</li>
+  <li>Finish with the drills in <a href="0013-retake-replay.html#q3">Lesson 13</a> until you get 3 in a row.</li>
+</ol>
+<p><strong>Primary source:</strong> OSTEP, <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf">Files and Directories</a> (fork, dup and shared offsets) and <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf">File System Implementation</a> (multi-level indexes). For MSI/MESI, use the course's coherence diagram from the slides.</p>
+<p class="ask">Ask me about anything that's unclear, paste me your misses, and tell me if the real retake question looks different from these.</p>
+
+<nav class="lesson-nav">
+  <a href="0013-retake-replay.html">← Previous</a>
+  <a href="index.html">Quiz 4 plan</a>
+  <a href="../../reference/0004-filesystem-cheatsheet.html">Cheat sheet</a>
+</nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+</body>
+</html>

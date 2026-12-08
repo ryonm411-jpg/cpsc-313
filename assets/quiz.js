@@ -74,7 +74,7 @@
     var isText = box.classList.contains('text');
     input.type = isText ? 'text' : 'number';
     input.step = 'any';
-    if (isText) { input.placeholder = 'hex'; input.autocomplete = 'off'; input.spellcheck = false; }
+    if (isText) { input.placeholder = box.dataset.placeholder || 'hex'; input.autocomplete = 'off'; input.spellcheck = false; }
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Check';
     row.appendChild(input); row.appendChild(btn);
