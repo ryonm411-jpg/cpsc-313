@@ -53,3 +53,9 @@
 - [OSTEP ch. 13, 18, 19, 20](https://pages.cs.wisc.edu/~remzi/OSTEP/) — address spaces, paging, TLBs, multi-level page tables.
 - CS:APP 3e §9.6–9.7 — address translation, TLB, Core i7 / x86-64 4-level paging.
 - Gap: Unit 5 course slides not yet supplied; they override the above on conventions (fault rules, x86 level numbering).
+
+## Final exam (all units)
+- QI6.1 (pasted 2026-12-08): 130 min CBTF, cumulative; references = y86 reference + calling conventions, SEQ/PIPE diagrams, cache summary, Amdahl, MSI + MESI diagrams, man pages open/close/read/write/lseek/dup/fork/execve/pipe/mmap/wait, and a crowd-sourced sheet.
+- [OSTEP ch. 22 "Swapping: Policies"](https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys-policy.pdf) §22.8–22.9: clock, use and dirty bits. Primary source for page replacement.
+- I31.1/I31.2 statements (PrairieLearn): the course's own clock and two-handed rules.
+- Gap: slide 5.6 "Two-handed clocks and wrapup" and the P28 video, needed to confirm where the hand sits after a replacement.

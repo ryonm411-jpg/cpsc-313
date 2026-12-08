@@ -97,3 +97,12 @@
 - Student asked for more quiz-likely practice in the formats of the questions they reported. Built quiz5/0011-round-two-quiz-likely.html: 59 Qs, all-new numbers, mirroring R5.2/3/5–13, I17.1, I30.3–5 and the slide 5.3–5.5 counting, plus a fault-outcome match, exec-keeps and VIPT max size. Four endless drills (VM.translate/fork/levels, VM3.pte).
 - Checked in node: fork-with-break 3 lines/3 printers; parent-breaks chain 3 lines/4 procs; fork-then-end 7 lines; 8 KB TLB PA b677a4; faults 13; levels 5 and 4; max pages 65536 / 524288.
 - UNCONFIRMED: 11c (PPN of a code page = L4 PTE + TLB) and the VIPT question (32 KB) are my reasoning, not PL keys.
+
+## 2026-12-08 — Final exam prep starts (lessons/final/)
+- FINAL: Fri 2026-12-18, CBTF, 130 min, cumulative, "no unit emphasized" (QI6.1). Refs add mmap-2, wait-2, close-2 and a crowd-sourced sheet. Goal: bring the course grade up to around the class average.
+- Student pasted I27 (babysh: fork/execvp/waitpid, 5/5), I28 (strace: fork = clone, execvp = execve, PATH search), I29.1–3, I30.1–5, I31.1–2.
+- I29 misses diagnosed: I29.2 PA not padded (32-bit → 8 digits: 022ca0bb), I29.3 3-bit offset (8-byte pages: 0x3691 → VPN 0x6d2, off 1 → PA 7b1). I29.1 = fault (supervisor page, user exec).
+- Clock: built assets/clock.js (one-hand + two-hand, checked on the I31.1/I31.2 tables) and assets/tlb2.js (odd-size TLB, checked on I29.1–3). CONVENTION UNCONFIRMED: the hand stays on the slot it filled (from I31.2's wording). My I31.1 answer: 9c1 bd1 5b0 5e1 (an "advance" version would give 5e1 bd0 9c1 c90). I31.2: 66/1/0 d1/0/1 70/0/0 ae/1/1 (same under both). Asked the student to submit I31.1 and report back.
+- Built final/0001-clock-and-odd-tlbs.html, final/index.html, final/MISSION.md; added clock and TLB-trap rows to the VM cheat sheet.
+- Still missing: slide 5.6 (two-handed clock + wrapup), the P28/P29 clock video, slides 1.1–1.4 and 2.2, the crowd-sourced reference sheet, Quiz 5 per-question results, Quiz 1 recall. mmap/wait: unknown whether they were taught in lecture. Ask.
+- Next: a cumulative diagnostic (about 35 Qs, all units, score by topic), then targeted lessons, then a mock final on Dec 16.

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Clock Algorithm and Odd-Sized TLBs</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 1</div>
+  <h1>The Clock Algorithm and Odd-Sized TLBs</h1>
+  <p class="subtitle">Your two lowest Unit 5 scores: I31 (clock, 25%) and I29 (TLB, 2/8). You lost I29 on two small traps. The clock algorithm is a single loop you can run on paper. About 25 minutes, and both sections end in a drill you can repeat.</p>
+</header>
+
+<h2>1 · Two TLB traps (I29.2, I29.3)</h2>
+<p>You already know the method from <a href="../quiz5/0002-pages-and-the-tlb.html">Quiz 5 Lesson 2</a>: split the VA into VPN and offset, find the VPN in the TLB, check the permissions, then glue the PPN in front of the offset. I29 adds two traps.</p>
+
+<p class="callout"><span class="label">Trap 1: the offset isn't a whole number of hex digits</span>8-byte pages mean a <strong>3-bit</strong> offset, so you can't just chop hex digits off the end. Either use <code>VPN = VA ÷ page</code> and <code>offset = VA mod page</code>, or write the VA in binary. Build the PA the same way: <code>PA = PPN × page + offset</code>.</p>
+
+<pre><code>I29.3   14-bit VA 0x3691, 8-byte pages (offset = 3 bits)
+        0x3691 = 11 0110 1001 0|001
+                 VPN = 0x6d2    offset = 1
+        TLB: 0x6d2 → 0x0f6, R, user        read from user: allowed
+        PA = 0x0f6 × 8 + 1 = 0x7b0 + 1 = 0x7b1   (12-bit PA → 3 digits)</code></pre>
+
+<p class="callout"><span class="label">Trap 2: pad the PA to full width</span>A 32-bit PA is <strong>8</strong> hex digits, so leading zeros count. In I29.2 the PPN is <code>0x022ca</code> and the offset is <code>0x0bb</code>, so the answer is <code>022ca0bb</code> and not <code>22ca0bb</code>. Number of digits = ⌈PA bits ÷ 4⌉.</p>
+
+<div class="quiz numeric text" data-id="T1" data-answer="79e|0x79e"><p class="q">T1 A 12-bit PA, a 14-bit VA and <strong>32-byte</strong> pages. The TLB has VPN <code>0x0ea</code> → PPN <code>0x03c</code>, R, user. A user process reads VA <code>0x1d5e</code>. Enter the PA in hex (3 digits).</p><div class="why"><p>Offset = 5 bits. 0x1d5e = 7518 → VPN = 7518 ÷ 32 = 234 = 0xea, offset = 7518 − 7488 = 30. PA = 0x3c × 32 + 30 = 1920 + 30 = 1950 = <strong>0x79e</strong>. Or in binary: <code>011101010|11110</code>, so VPN 0xea, offset 11110.</p></div></div>
+
+<div class="quiz numeric text" data-id="T2" data-answer="00f37e2|0x00f37e2"><p class="q">T2 A 36-bit VA, a <strong>28-bit</strong> PA and 4096-byte pages. The TLB has VPN <code>0x9c41a0</code> → PPN <code>0x00f3</code>, RW, user. A user process writes VA <code>0x9c41a07e2</code>. Enter the PA with the right number of digits.</p><div class="why"><p>Offset = 12 bits = the last 3 hex digits, <code>7e2</code>. The PPN is 16 bits = 4 digits, <code>00f3</code>. 28 bits = 7 digits: <strong>00f37e2</strong>. Writing <code>f37e2</code> is the I29.2 mistake.</p></div></div>
+
+<div class="quiz" data-id="T3" data-answer="2"><p class="q">T3 I29.1: the matching entry is RWX <strong>supervisor</strong>. A user process asks to execute from it. Result?</p><ol class="opts"><li>PA, because X is allowed</li><li>PA, because RWX covers everything</li><li>fault, because of the mode</li><li>fault, because of a TLB miss</li></ol><div class="why"><p>Check the mode before the permissions. A supervisor page faults for <em>any</em> user access. The OS may use any page.</p></div></div>
+
+<p><strong>Endless drill.</strong> It mixes odd page sizes, wide addresses, misses and supervisor pages. Aim for 4 in a row.</p>
+<div id="d-tlb"></div>
+
+<h2>2 · The clock algorithm (I31.1)</h2>
+<p>True LRU would need a timestamp on every access, so the hardware gives one bit instead. Each resident page has a <strong>use bit</strong> (x86 calls it the A or "reference" bit, as in slide 5.4), and the hardware sets it on every access. The OS arranges the physical pages in a circle with a <strong>hand</strong> pointing at one of them.<sup class="ref"><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys-policy.pdf">OSTEP §22.8</a></sup></p>
+
+<ol class="steps">
+<li><strong>Hit</strong> (the page is already in memory): set its use bit to 1. The hand doesn't move.</li>
+<li><strong>Miss:</strong> look at the slot under the hand.
+  <br>use = 1: clear it to 0 (a "second chance") and move the hand on one slot. Repeat.
+  <br>use = 0: <strong>evict</strong> that page and load the new one there with use = 1.</li>
+<li>After a replacement the hand <strong>stays on the slot it just filled</strong>.<sup class="ref"><a href="#conv">*</a></sup></li>
+</ol>
+
+<h3>Worked: your I31.1 variant</h3>
+<pre><code>start (hand → 3)   0:3e/1  1:bd/1  2:5b/0  3:3b/0
+5b  hit             2:5b/1
+3e  hit             (already 1)
+5b  hit
+c9  miss  slot 3 has use 0 → evict 3b        0:3e/1 1:bd/1 2:5b/1 3:c9/1   hand 3
+5e  miss  clear 3,0,1,2 (all were 1); back at 3: use 0 → evict c9
+                                             0:3e/0 1:bd/0 2:5b/0 3:5e/1   hand 3
+bd  hit                                      1:bd/1
+9c  miss  slot 3 use 1 → clear; slot 0 use 0 → evict 3e
+                                             0:9c/1 1:bd/1 2:5b/0 3:5e/0   hand 0
+5e  hit                                      3:5e/1
+answer     0x9c 1 · 0xbd 1 · 0x5b 0 · 0x5e 1</code></pre>
+<p class="muted">Notice the full lap on <code>5e</code>. When every use bit is 1, the hand clears them all and comes back to where it started. That makes clock act like FIFO for that one eviction.</p>
+
+<div class="quiz" data-id="C1" data-answer="1"><p class="q">C1 On a miss, the hand points at a page whose use bit is 1. What happens to it?</p><ol class="opts"><li>Evict it and load the page</li><li>Clear its bit, then move on</li><li>Skip it, changing nothing at all</li><li>Write it back, then evict</li></ol><div class="why"><p>A use bit of 1 means "recently used", so the page gets a second chance. Clearing the bit means it will be evicted next time around unless it gets used again before then.</p></div></div>
+
+<div class="quiz numeric text" data-id="C2" data-answer="d4|0xd4"><p class="q">C2 Slots: 0:<code>a1</code>/1, 1:<code>b2</code>/0, 2:<code>c3</code>/1, 3:<code>d4</code>/0. The hand is at slot 2. Reference <code>e5</code>. Which page is evicted?</p><div class="why"><p>Slot 2 has use 1: clear it, move on. Slot 3 has use 0: evict <strong>d4</strong>, load e5 with use 1. The hand stays at 3.</p></div></div>
+
+<div class="quiz numeric text" data-id="C3" data-answer="b2|0xb2"><p class="q">C3 Continue from C2: reference <code>a1</code>, then <code>f6</code>. Which page does <code>f6</code> evict?</p><div class="why"><p><code>a1</code> is a hit and its use stays 1. For <code>f6</code>: slot 3 (e5, use 1) gets cleared; slot 0 (a1, use 1) gets cleared; slot 1 (b2, use 0) is evicted, so <strong>b2</strong>. The hit on a1 is what saved it.</p></div></div>
+
+<p><strong>Endless drill</strong>, in the same format as I31.1. Open "Step by step" after each one to compare with your own trace.</p>
+<div id="d-clock"></div>
+
+<h2>3 · The two-handed clock (I31.2)</h2>
+<p>Evicting a <strong>dirty</strong> page costs a disk write before the new page can be read in. The second hand, the <strong>write hand</strong>, cleans dirty pages ahead of time so that evictions are cheap. Each page now has use <em>and</em> dirty bits. A write sets both.</p>
+<ol class="steps">
+<li><strong>Hit:</strong> use = 1, plus dirty = 1 if it's a write.</li>
+<li><strong>Miss, first the write hand:</strong> starting at its own slot, find the first dirty page, write it back (dirty = 0), and leave the write hand <em>on</em> that slot. If nothing is dirty, it stays where it was.</li>
+<li><strong>Then the replacement hand</strong> runs the ordinary clock from section 2. If its victim is still dirty, write it, replace it anyway, and move the write hand on one slot.</li>
+<li>The new page gets use = 1, and dirty = 1 only if the operation was a write.</li>
+</ol>
+
+<h3>Worked: your I31.2 variant</h3>
+<pre><code>start  R→0  W→2    0:58/0/0  1:d1/1/0  2:70/0/1  3:ae/1/1      (page/use/dirty)
+write 58, write d1, write 70  hits → all three become use 1, dirty 1
+read d1                       hit
+read 66   miss
+  write hand: slot 2 (70) dirty → clean it, W stays 2     2:70/1/0
+  replacement: clear 0,1,2,3 (all use 1); slot 0 (58) use 0 but DIRTY
+     → write it, replace it; W moves 2 → 3                0:66/1/0
+write ae  hit                                             3:ae/1/1
+answer   0x66 1 0 · 0xd1 0 1 · 0x70 0 0 · 0xae 1 1</code></pre>
+
+<div class="quiz" data-id="C4" data-answer="0"><p class="q">C4 On every miss, in which order do the two hands move?</p><ol class="opts"><li>write hand first, then replacement</li><li>replacement first, then write hand</li><li>both hands move one together</li><li>only the hand nearer moves</li></ol><div class="why"><p>The write hand goes first and cleans at most <strong>one</strong> page. Then the replacement hand picks the victim (I31.2: "move the write hand before you move the replacement hand").</p></div></div>
+
+<div class="quiz" data-id="C5" data-answer="3"><p class="q">C5 A page's dirty bit is cleared by the write hand. What happens to its use bit?</p><ol class="opts"><li>it is set to 1</li><li>it is cleared to 0</li><li>it flips its value</li><li>it is left alone</li></ol><div class="why"><p>Writing a page back only makes it clean. Whether it was recently used is a separate question, and only accesses and the replacement hand change the use bit.</p></div></div>
+
+<p><strong>Endless drill</strong>, in the I31.2 format (12 boxes). Two in a row and you're done.</p>
+<div id="d-clock2"></div>
+
+<h2 id="conv">* The one thing I couldn't confirm</h2>
+<p class="callout"><span class="label">Hand position after a replacement</span>The P28 video and slide 5.6 aren't in our folder. I31.2 says "leave the clock hand in the slot that you just replaced", so every answer here uses <strong>the hand stays put</strong>. The other common version moves the hand one slot past the new page. It would give <code>5e 1 · bd 0 · 9c 1 · c9 0</code> for your I31.1. Submitting the I31.1 answer on PrairieLearn will tell us which version the course uses. Tell me the result.</p>
+
+<h2>Score</h2>
+<div id="score"></div>
+
+<p class="cite">Primary source: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys-policy.pdf">OSTEP ch. 22, "Swapping: Policies"</a>, §22.8 (approximating LRU with the clock) and §22.9 (dirty pages). The two-handed rules follow the I31.2 statement. The TLB rules follow I29 and <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">OSTEP ch. 19</a>.</p>
+<p class="ask">If a drill answer looks wrong, or a PrairieLearn variant disagrees, paste it to me. That's exactly how we pin down the course convention.</p>
+
+<nav class="lesson-nav"><a href="index.html">← Final exam plan</a><a href="../../reference/0005-vm-cheatsheet.html">VM cheat sheet →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/tlb2.js"></script>
+<script src="../../assets/clock.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+Score.mount(document.getElementById('score'));
+TLB2.drill(document.getElementById('d-tlb'));
+Clock.drill(document.getElementById('d-clock'));
+Clock.drill2(document.getElementById('d-clock2'));
+</script>
+</body>
+</html>
