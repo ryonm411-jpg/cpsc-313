@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crowd-Sourced Sheet: Map and Errata</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam · Reference</div>
+  <h1>The Crowd-Sourced Sheet: Map and Errata</h1>
+  <p class="subtitle">You'll have this 4-page sheet in the exam. The course says it comes "without endorsement … and without any guarantees of accuracy", and it has real errors. This page says where everything is on it, what's wrong, and what isn't on it at all.</p>
+</header>
+
+<h2>Where things are</h2>
+<table class="data">
+<tr><th>Page</th><th>What's on it</th></tr>
+<tr><td>1 · Unit 1</td><td>SEQ table: srcA/srcB, ALU A/B, valE, mem addr/data, dstE/dstM and new PC for every instruction. Stage inputs/outputs. Condition-code table (g, ge, e, ne, le, l). Stack-frame picture. "Requires/Modifies" table.</td></tr>
+<tr><td>2 · Units 2–3</td><td>Latency/throughput, SEQ vs pipelined. Stall counts and forwarding sources. Disk access time (mislabelled "Caching"). tag/index/offset picture. Hierarchy. Average time t = p<sub>h</sub>t<sub>h</sub> + p<sub>m</sub>t<sub>m</sub>. Amdahl table. Array-miss formula. Write-back/through/allocate table.</td></tr>
+<tr><td>3 · Unit 4</td><td>fd-sharing rules. fd table → open-file table → vnode picture. Max index size Σ n<sub>i</sub>m<sup>i</sup> and the "which level" test. copy() with read/write. V6 vs ext2 (structure, free space, index, dirents).</td></tr>
+<tr><td>4 · Unit 5</td><td>x86-64 4-level layout (bits 39–47 / 30–38 / 21–29 / 12–20 / 0–11). CS:APP TLB + cache diagram. Max physical pages from a PTE. PTE count / index-bit formulas. Trap-handling steps.</td></tr>
+</table>
+
+<h2>Errata</h2>
+<table class="data">
+<tr><th>Sheet says</th><th>Correct</th><th>Source</th></tr>
+<tr><td>p.2: access time = (60·1000/RPM)(½ + 1/spt)</td><td>That second line <strong>drops the seek time</strong>. Use seek + ½ rotation + rotation/spt. (7200 RPM, 4 ms seek, 100 spt: 8.25 ms, not 4.25.)</td><td>sheet's own first line; <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-disks.pdf">OSTEP ch. 37</a></td></tr>
+<tr><td>p.4 paragraph: PPN does <em>not</em> occupy offset positions → 2<sup>a−b</sup>; otherwise 2<sup>a−max(b, log₂n)</sup></td><td><strong>Backwards.</strong> Overlap allowed → 2<sup>PTE bits − metadata</sup>. Not allowed (x86-style) → 2<sup>PTE bits − max(metadata, offset)</sup>. The green and purple boxes under it are right.</td><td>PL keys I30.3 (2048), I30.4 (512)</td></tr>
+<tr><td>p.1: <code>%rbp − 0x16</code> = second-to-last local</td><td>Locals are 8 bytes apart: <code>%rbp − 0x8</code>, <code>%rbp − 0x10</code>, … (0x16 = 22, not 16)</td><td>arithmetic</td></tr>
+<tr><td>p.3: "soft links increase the inode number"</td><td>A symlink <strong>creates a new inode</strong> holding the target's path. It does not touch the target's link count or inode.</td><td>slides 4.5 p.45</td></tr>
+<tr><td>p.4: x86 PTE "top 12 bits are unused"</td><td>Bits <strong>52–62</strong> are unused (11 bits). Bit <strong>63 is XD</strong> (execute disable). PPN is bits 12–51. Bits 9–11 are also unused.</td><td>slides 5.4 p.41–43</td></tr>
+<tr><td>p.4: "permission bits are stored in L4"</td><td>R/W and U/S appear at <em>every</em> level and cover "all pages reachable by the child table". The leaf (L4) also has D and G.</td><td>slides 5.4</td></tr>
+<tr><td>p.4: 512 PTEs "needs 9 bits as offset"</td><td>9 bits of <strong>index</strong> per level. The page offset is 12 bits.</td><td>slides 5.4</td></tr>
+<tr><td>p.2: misses x = (2n−k) + 2(k−n)t for n &lt; k &lt; 2n</td><td>True only for a <strong>direct-mapped</strong> cache. With fully associative LRU, any k &gt; n misses every time: x = kt.</td><td>slides 3.3 (LRU); trace it: n=4, k=5</td></tr>
+<tr><td>p.3: "2 processes on same file don't use same offset"</td><td>Only if each called <code>open</code>. After <code>fork</code> (or <code>dup</code>) the fds share one open-file entry and <strong>one offset</strong>. The sheet's last bullet says this too.</td><td>slides 4.2</td></tr>
+<tr><td>p.3: V6 "7 direct, 1 double indirect"</td><td>Lions' V6: a small file has 8 direct; a large file has 7 <strong>single-indirect</strong> + 1 double-indirect. <em>Check against the P24 reading if you can.</em></td><td>our notes (UNCONFIRMED vs course)</td></tr>
+<tr><td>p.4: CR3 "contains page number"</td><td>CR3 holds the <strong>physical</strong> address of the L1 table. Same idea: no translation is needed to find it.</td><td>slides 5.4</td></tr>
+</table>
+
+<h2>Not on the sheet: learn these</h2>
+<ul>
+<li><strong>Clock and two-handed clock</strong>: <a href="0005-vm-cheatsheet.html">VM cheat sheet</a>, <a href="../lessons/final/0001-clock-and-odd-tlbs.html">Final L1</a>.</li>
+<li><strong>TLB translation with odd sizes</strong> and padding the PA: Final L1.</li>
+<li><strong>Fork counting</strong>, what exec keeps, the fault table (segfault / page fault / CoW): VM cheat sheet.</li>
+<li><strong>Levels recipe</strong> and reach per level: VM cheat sheet.</li>
+<li><strong>Cache address bits and tracing</strong>: the official cache summary sheet plus the <a href="0003-cache-cheatsheet.html">cache cheat sheet</a>. MSI/MESI come as their own diagrams.</li>
+<li><strong>y86 encoding</strong> (on the y86 reference) and <strong>branch-prediction costs</strong> (only "2" and "3" are on the sheet): <a href="0001-pipeline-hazards-cheatsheet.html">hazards cheat sheet</a>.</li>
+<li><strong>dup2 / pipe / wait / mmap</strong> semantics: on the man pages in the exam, so practice reading them.</li>
+</ul>
+
+<p class="cite">Sources: course slides 3.3, 4.2, 4.5, 5.4 (in cpsc-313/); PrairieLearn I30.3–I30.4 keys. Lesson: <a href="../lessons/final/0002-trust-your-sheet.html">Final L2: Trust your sheet, carefully</a>.</p>
+</main>
+</body>
+</html>

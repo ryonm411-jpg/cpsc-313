@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust Your Sheet, Carefully</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 2</div>
+  <h1>Trust Your Sheet, Carefully</h1>
+  <p class="subtitle">The crowd-sourced sheet will be open next to you in the exam. Most of it is right, but a few lines will cost you marks if you copy them. Here are 14 exam-style questions, one or two per unit. Each one makes you <em>use</em> the sheet, and several land on a line that's wrong. Your score by unit also works as a first quick check across all five units. About 20 minutes.</p>
+</header>
+
+<p class="callout"><span class="label">How to do this lesson</span>Open <code>cpsc-313/crowdsourced-reference-sheet.pdf</code> beside it, the same way you'll have it in the CBTF. For each question, first find the line on the sheet that answers it, then check whether that line is right. Keep the <a href="../../reference/0006-crowd-sheet-errata.html">map and errata</a> closed until you finish.</p>
+
+<section data-topic="Unit 1 · y86" data-review="../quiz1/index.html">
+<h2>Unit 1 · y86 (sheet page 1)</h2>
+
+<div class="quiz" data-id="S1" data-answer="0"><p class="q">S1 Function B saves the caller's <code>%rbp</code> and then keeps three 8-byte locals below it. Where is B's <strong>second</strong> local?</p><ol class="opts"><li><code>%rbp − 0x10</code></li><li><code>%rbp − 0x16</code></li><li><code>%rbp + 0x10</code></li><li><code>%rbp − 0x08</code></li></ol><div class="why"><p>Locals are 8 bytes apart: −0x8, −0x10, −0x18. The sheet's "%rbp − 0x16" mixes up 16 decimal with 0x16 = 22. <code>%rbp + 0x10</code> is the first <em>stack argument</em>, which sits above the return address.</p></div></div>
+
+<div class="quiz" data-id="S2" data-answer="0"><p class="q">S2 Use the SEQ table: in <code>popq %rbx</code>, which value is the memory read address?</p><ol class="opts"><li>valA (the old <code>%rsp</code>)</li><li>valE (the new <code>%rsp</code>)</li><li>valB + valC (a displacement)</li><li>valP (the next instruction)</li></ol><div class="why"><p>On the sheet's popq row, valE = valB + 8 and addr = <strong>valA</strong>. Pop reads at the old stack top, then moves <code>%rsp</code> up. Push is the opposite: valE = valB − 8 and addr = valE (the new top). This row of the sheet is correct.</p></div></div>
+</section>
+
+<section data-topic="Unit 2 · pipelining" data-review="../../reference/0001-pipeline-hazards-cheatsheet.html">
+<h2>Unit 2 · Pipelining (sheet page 2)</h2>
+
+<div class="quiz numeric" data-id="S3" data-answer="17"><p class="q">S3 A program of 10 instructions runs on the 5-stage pipeline and incurs 3 stall/bubble cycles in total. How many cycles does it take from the first fetch to the last write-back?</p><div class="why"><p>The sheet's formula is right: instructions + stalls + 4 = 10 + 3 + 4 = <strong>17</strong>. The +4 is the time the last instruction needs to drain through the 4 stages after fetch.</p></div></div>
+
+<div class="quiz" data-id="S4" data-answer="0"><p class="q">S4 With full forwarding: <code>mrmovq 0(%rdx), %rax</code> is followed immediately by <code>addq %rax, %rbx</code>. What happens?</p><ol class="opts"><li>1 stall, then forward m_valM</li><li>0 stalls, forward e_valE</li><li>0 stalls, forward M_valE</li><li>3 stalls, no forwarding</li></ol><div class="why"><p>The sheet's "0 op: e_valE, DNE for memory" line means a loaded value doesn't exist yet with 0 instructions between. This is the load/use hazard: stall one cycle, then forward <strong>m_valM</strong> (the sheet's "1 op" line).</p></div></div>
+</section>
+
+<section data-topic="Unit 3 · caches" data-review="../quiz3/index.html">
+<h2>Unit 3 · Caches (sheet page 2)</h2>
+
+<div class="quiz numeric" data-id="S5" data-answer="14"><p class="q">S5 A <strong>direct-mapped</strong> cache has 4 lines and starts empty. An array spanning 6 cache blocks (block-aligned) is read front to back, 3 times. How many misses?</p><div class="why"><p>Here the sheet's formula applies: (2n − k) + 2(k − n)t = (8 − 6) + 2·2·3 = <strong>14</strong>. Check by tracing: blocks 0–5 map to lines 0,1,2,3,0,1. Pass 1 has 6 misses. Each later pass misses blocks 0, 1, 4, 5 (they keep evicting each other), so 6 + 4 + 4 = 14.</p></div></div>
+
+<div class="quiz numeric" data-id="S6" data-answer="18"><p class="q">S6 Same array and same 3 passes, but the 4-line cache is <strong>fully associative with LRU</strong>. How many misses?</p><div class="why"><p><strong>18 = kt</strong>, so every access misses. When you reach a block, LRU has just thrown it out, because it was the least recently used. The sheet's middle case is <em>only</em> for direct-mapped caches.</p></div></div>
+
+<div class="quiz numeric" data-id="S7" data-answer="1.43" data-tol="0.006"><p class="q">S7 40% of a program's time is spent in code that becomes 4× faster. What is the overall speedup? (2 decimals)</p><div class="why"><p>Sheet, Amdahl table: 1 / (1 − 0.4 + 0.4/4) = 1 / 0.7 = <strong>1.43</strong>. This line is correct.</p></div></div>
+</section>
+
+<section data-topic="Unit 4 · file systems" data-review="../quiz4/index.html">
+<h2>Unit 4 · Disks and file systems (sheet pages 2–3)</h2>
+
+<div class="quiz numeric" data-id="S8" data-answer="8.25" data-tol="0.006"><p class="q">S8 A 7200 RPM disk has a 4 ms average seek and 100 sectors per track. What is the average time to read one random sector, in ms?</p><div class="why"><p>One rotation = 60,000 / 7200 = 8.333 ms. Seek + half a rotation + one sector = 4 + 4.167 + 0.083 = <strong>8.25</strong>. The sheet's second line, (60·1000/RPM)(½ + 1/spt), gives 4.25 because it <em>forgets the seek</em>. Use its first line.</p></div></div>
+
+<div class="quiz numeric" data-id="S9" data-answer="2"><p class="q">S9 File <code>/a/f</code> has link count 1. You run <code>ln /a/f /b/h</code>, then <code>ln -s /a/f /b/s</code>. What is <code>f</code>'s link count now?</p><div class="why"><p>The hard link adds a name, so the count goes to 2. The symlink creates a <em>new</em> inode holding the text "/a/f" and leaves f alone (slides 4.5 p.45). Answer: <strong>2</strong>. The sheet's "soft links increase the inode number" is wrong.</p></div></div>
+
+<div class="quiz" data-id="S10" data-answer="0"><p class="q">S10 A parent opens a file, reads 100 bytes, then forks. The child reads 50 bytes. Where is the parent's file offset now?</p><ol class="opts"><li>150, because the offset is shared</li><li>100, because each has its own</li><li>50, because the child's read wins</li><li>0, because fork resets the offset</li></ol><div class="why"><p>fork copies the fd table, but both copies point at the <strong>same open-file entry</strong>, so there is one offset. The sheet's "2 processes on same file don't use same offset" holds only when each process called <code>open</code> itself.</p></div></div>
+</section>
+
+<section data-topic="Unit 5 · VM" data-review="../quiz5/index.html">
+<h2>Unit 5 · Virtual memory (sheet page 4)</h2>
+
+<div class="quiz numeric" data-id="S11" data-answer="4194304"><p class="q">S11 PTEs are 4 bytes with 6 bits of metadata, and pages are 1024 bytes. The page number may <strong>not</strong> occupy offset bit positions (x86-style). What is the maximum number of physical pages?</p><div class="why"><p>The low 10 positions are reserved (10 > 6), so 32 − 10 = 22 → 2<sup>22</sup> = <strong>4,194,304</strong>. The sheet's <em>paragraph</em> has the two cases swapped and would give 2<sup>26</sup>. Its green and purple boxes are right, and so is the PL key for I30.4.</p></div></div>
+
+<div class="quiz numeric" data-id="S12" data-answer="67108864"><p class="q">S12 Same PTE, but now the page number <strong>may</strong> overlap offset positions. Maximum physical pages?</p><div class="why"><p>Only the metadata is taken: 32 − 6 = 26 → 2<sup>26</sup> = <strong>67,108,864</strong> (I30.3 style).</p></div></div>
+
+<div class="quiz numeric" data-id="S13" data-answer="255"><p class="q">S13 x86-64 VA <code>0x00007f8a12345678</code>. What is the L1 index (in decimal)?</p><div class="why"><p>L1 = bits 39–47 (the sheet's diagram is right). 0x7f8a12345678 ≫ 39 = 0xff = <strong>255</strong>. Each level uses 9 bits of <em>index</em>. The sheet calls them "offset", but the only offset is the low 12 bits.</p></div></div>
+
+<div class="quiz numeric" data-id="S14" data-answer="11"><p class="q">S14 In an x86-64 PTE, how many bits sit above the PPN and are marked unused?</p><div class="why"><p>PPN = bits 12–51. Bits <strong>52–62 are unused (11 bits)</strong>, and bit 63 is XD (execute disable). The sheet's "top 12 bits are unused" leaves out XD (slides 5.4 p.41–43).</p></div></div>
+</section>
+
+<h2>Score by unit</h2>
+<div id="score"></div>
+<p>Copy your results and paste them to me. Each miss sends you to that unit's lessons, and your weakest unit gets the next targeted lesson.</p>
+
+<p class="cite">Primary source: the course slides themselves (3.3, 4.2, 4.5, 5.4 in <code>cpsc-313/</code>) and the PL keys for I30.3/I30.4. For disk timing: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-disks.pdf">OSTEP ch. 37</a>. Everything is collected in the <a href="../../reference/0006-crowd-sheet-errata.html">sheet map and errata</a>.</p>
+<p class="ask">If you think the sheet is right and I'm wrong on any line, tell me. Ask about any of these as well.</p>
+
+<nav class="lesson-nav"><a href="0001-clock-and-odd-tlbs.html">← Lesson 1: Clock and odd TLBs</a><a href="../../reference/0006-crowd-sheet-errata.html">Sheet map and errata →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>

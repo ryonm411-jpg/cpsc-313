@@ -106,3 +106,8 @@
 - Built final/0001-clock-and-odd-tlbs.html, final/index.html, final/MISSION.md; added clock and TLB-trap rows to the VM cheat sheet.
 - Still missing: slide 5.6 (two-handed clock + wrapup), the P28/P29 clock video, slides 1.1–1.4 and 2.2, the crowd-sourced reference sheet, Quiz 5 per-question results, Quiz 1 recall. mmap/wait: unknown whether they were taught in lecture. Ask.
 - Next: a cumulative diagnostic (about 35 Qs, all units, score by topic), then targeted lessons, then a mock final on Dec 16.
+
+## 2026-12-08 (later) — slides 1.1–1.3, 2.1–2.5, crowd-sourced sheet supplied
+- New in cpsc-313/: 1.1-representation, 1.2-alu, 1.3-instructionexec, 2.1–2.5 (2.2-stalling is new), y86reference (5), crowdsourced-reference-sheet.pdf (4 pages, images + text). Still NOT supplied: 5.6 "Two-handed clocks and wrapup" (confirmed it exists from the 5.5 schedule) and the P28 video. Probably no separate 1.4 deck; not asked again.
+- Errors found on the crowd sheet (checked against slides/PL): disk formula line 2 drops seek; the PTE max-pages paragraph has the overlap/aligned cases swapped (its boxes are right); %rbp−0x16 should be −0x10; "soft links increase the inode number" (it's a new inode, target count unchanged, slides 4.5 p.45); x86 PTE: 52–62 unused (11) + 63 XD, not "top 12"; "9 bits as offset" means index; array-miss formula is direct-mapped only (LRU → kt); "2 processes don't share offset" only without fork/dup; V6 "7 direct" vs Lions 7 single-indirect (UNCONFIRMED vs P24).
+- Built reference/0006-crowd-sheet-errata.html (page map + errata + what's NOT on the sheet) and final/0002-trust-your-sheet.html (14 Qs, score by unit). Checked: 8.25 ms, 14 vs 18 misses, 1.43, L1 index 255, 2^22 / 2^26.

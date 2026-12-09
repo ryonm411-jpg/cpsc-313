@@ -58,4 +58,6 @@
 - QI6.1 (pasted 2026-12-08): 130 min CBTF, cumulative; references = y86 reference + calling conventions, SEQ/PIPE diagrams, cache summary, Amdahl, MSI + MESI diagrams, man pages open/close/read/write/lseek/dup/fork/execve/pipe/mmap/wait, and a crowd-sourced sheet.
 - [OSTEP ch. 22 "Swapping: Policies"](https://pages.cs.wisc.edu/~remzi/OSTEP/vm-beyondphys-policy.pdf) §22.8–22.9: clock, use and dirty bits. Primary source for page replacement.
 - I31.1/I31.2 statements (PrairieLearn): the course's own clock and two-handed rules.
+- Crowd-sourced reference sheet (cpsc-313/crowdsourced-reference-sheet.pdf): allowed in the exam, not endorsed, has errors (see reference/0006-crowd-sheet-errata.html).
+- Slides 1.1–1.3 and 2.1–2.5 (cpsc-313/, supplied 2026-12-08): the authority for Units 1–2.
 - Gap: slide 5.6 "Two-handed clocks and wrapup" and the P28 video, needed to confirm where the hand sits after a replacement.
