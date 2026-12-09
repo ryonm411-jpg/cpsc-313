@@ -7,7 +7,7 @@ Bring the course grade back up to around the class average. The final is worth 3
 
 ## Starting point (2026-12-08)
 - Quizzes: Q0 77, Q1 64 (retake 63), Q2 81, Q3 22 (retake 60), Q4 53, Q5 53. Effective quiz average is about 63%.
-- Weakest areas by in-class score: TLB translation with odd sizes (I29 2/8), the clock algorithm (I31 25%), caches/MESI (I14–I17, I20), file representation and directories (I23–I26), and pipeline hazards (I8–I11).
+- In-class PrairieLearn scores are NOT evidence: the student says most were never attempted (2026-12-09). Known weak spots come only from quizzes and lesson results. A cumulative diagnostic will find the rest.
 
 ## Success looks like
 Every course learning outcome, at quiz speed:
