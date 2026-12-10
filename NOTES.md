@@ -115,3 +115,4 @@
 ## 2026-12-09 — Lesson 1 results; PL scores are not real
 - Final Lesson 1: 7/8 fixed (missed C5: write hand leaves the use bit alone), TLB drill 1/1, clock drill 0/1 (didn't clear use bits the hand passes on the way to the victim). Two-handed drill not tried. Record: learning-records/0002.
 - STUDENT: most PL assignments have NOT been attempted. Gradebook-based "weak areas" removed from final/MISSION.md. Asked the student to verify the list of assignment statements I have vs. missing.
+- Lesson 2: 3/14 (U1 1/2, U2 1/2, U3 1/3, U4 0/3, U5 0/4). Notable: S13 = 325 is the L4 index, so the levels are numbered backwards. The fd-offset-after-fork miss has now happened 3 times. Built final/0003-fix-lesson2-misses.html (rule card + fresh Qs per miss; drills FS.disk, FS.fd, VM3.pte and a new inline x86 index drill checked 2000× in node). Checked: D1 11.78, L1 2, L3 3, F1 30, F2 40, F3 0, P1 256, P2 4096, X1 148, X2 343, Q3 11, Q4 20. Record: learning-records/0003.

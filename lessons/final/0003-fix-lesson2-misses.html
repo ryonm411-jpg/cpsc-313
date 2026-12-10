@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix the Lesson 2 Misses</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 3</div>
+  <h1>Fix the Lesson 2 Misses</h1>
+  <p class="subtitle">You scored 3/14 on Lesson 2, with 0/3 on file systems and 0/4 on VM. Each section below covers one miss: a rule card, the question you missed reworked, a few questions with new numbers, and a drill. Units 4 and 5 come first. About 40 minutes. The exam allows the crowd-sourced sheet, so each card says where the sheet helps and where it's wrong.</p>
+</header>
+
+<!-- ================= UNIT 4 ================= -->
+<section data-topic="Disk time" data-review="../quiz4/0001-disks-from-scratch.html">
+<h2>1 · Time to read one sector (S8)</h2>
+<p class="callout"><span class="label">Rule</span><strong>average time = seek + ½ rotation + one sector's transfer</strong><br>one rotation (ms) = 60,000 ÷ RPM &nbsp;·&nbsp; transfer = one rotation ÷ sectors per track</p>
+<p>Your answer was 0.083. That is only the last of the three terms, the transfer time. The arm first has to move to the right track (the seek). Then, on average, you wait half a turn for the sector to come under the head.</p>
+<pre><code>S8 again:  7200 RPM, seek 4 ms, 100 sectors/track
+  rotation = 60000 / 7200 = 8.333 ms
+  seek 4  +  half 4.167  +  transfer 8.333/100 = 0.083   →   8.25 ms</code></pre>
+<p class="muted">Sheet: use the first disk line. The second line leaves out the seek.</p>
+
+<div class="quiz numeric" data-id="D1" data-answer="11.78" data-tol="0.011"><p class="q">D1 5400 RPM, average seek 6 ms, 50 sectors per track. Average time to read one random sector, in ms (2 decimals)?</p><div class="why"><p>rotation = 60000/5400 = 11.111. 6 + 5.556 + 0.222 = <strong>11.78</strong>.</p></div></div>
+
+<p><strong>Drill:</strong> 2 in a row.</p>
+<div id="d-disk"></div>
+</section>
+
+<section data-topic="Links" data-review="../quiz4/0004-paths-links-and-review.html">
+<h2>2 · Link counts (S9)</h2>
+<p class="callout"><span class="label">Rule</span>An inode's link count = the number of <strong>directory entries</strong> (names) that point at it.<br><strong>Hard link</strong> (<code>ln a b</code>): a new name for the <em>same</em> inode, count +1. <code>rm</code> removes a name, count −1. The data is freed only at 0.<br><strong>Symlink</strong> (<code>ln -s a b</code>): a <em>new</em> inode whose content is the path text. The target's count doesn't change.<br><strong>Directories:</strong> a new directory starts at 2 (its name in the parent plus its own <code>.</code>). Each subdirectory adds 1 more (its <code>..</code>).</p>
+<p>Your answer was 4. The answer is 2: 1 to start, +1 for the hard link, +0 for the symlink. The sheet's line "soft links increase the inode number" is wrong.</p>
+
+<div class="quiz numeric" data-id="L1" data-answer="2"><p class="q">L1 <code>/x/f</code> has link count 1. Run <code>ln /x/f /y/g</code>, then <code>ln /y/g /z/k</code>, then <code>ln -s /x/f /y/s</code>, then <code>rm /x/f</code>. What is the link count of the inode that <code>/y/g</code> names?</p><div class="why"><p>1 → 2 (g) → 3 (k: a hard link to g is a hard link to the same inode) → 3 (the symlink is its own inode) → <strong>2</strong> (rm removes the name f).</p></div></div>
+
+<div class="quiz" data-id="L2" data-answer="2"><p class="q">L2 Continuing from L1: what happens when you run <code>cat /y/s</code>?</p><ol class="opts"><li>it prints the file, because the symlink holds the inode number</li><li>it prints the file, because g still exists</li><li>it fails: the path <code>/x/f</code> stored in s no longer exists</li><li>it prints the path text "/x/f"</li></ol><div class="why"><p>A symlink stores a <em>path</em>, not an inode number. The OS follows the path <code>/x/f</code>, and that name is gone, so the symlink is dangling. The file still exists, but only under g and k.</p></div></div>
+
+<div class="quiz numeric" data-id="L3" data-answer="3"><p class="q">L3 Run <code>mkdir /home/d</code>, then <code>mkdir /home/d/e</code>. What is d's link count?</p><div class="why"><p>2 for "d" in /home and d's own <code>.</code>, plus 1 for e's <code>..</code> = <strong>3</strong>.</p></div></div>
+</section>
+
+<section data-topic="Shared offsets" data-review="../quiz4/0002-file-descriptors.html">
+<h2>3 · Who shares a file offset (S10)</h2>
+<p class="callout"><span class="label">Rule: three tables</span>An fd points to an <strong>open-file entry</strong>, which holds the <em>offset</em>. That entry points to the inode.<br><strong>open()</strong> creates a new open-file entry, so each <code>open</code> has its <strong>own</strong> offset, even for the same file and even in the same process.<br><strong>fork()</strong> and <strong>dup()/dup2()</strong> copy the fd and point it at the <strong>same</strong> entry, so the offset is <strong>shared</strong>.</p>
+<p>This is the third time this one has come up (Quiz 4 Lesson 6, Lesson 11, now S10). A quick test: count the <code>open</code> calls. One <code>open</code> means one offset, however many fds or processes use it.</p>
+
+<div class="quiz numeric" data-id="F1" data-answer="30"><p class="q">F1 <code>fd = open("x", O_RDONLY)</code> returns 3. Then <code>dup(3)</code> returns 4. Read 10 bytes from fd 3, then 20 bytes from fd 4. What is fd 3's offset?</p><div class="why"><p>One open, so one offset: 10 + 20 = <strong>30</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="F2" data-answer="40"><p class="q">F2 Processes A and B each call <code>open("x", O_RDONLY)</code> themselves. A reads 100 bytes, then B reads 40. What is B's offset?</p><div class="why"><p>Two opens, so two offsets. B has read only 40: <strong>40</strong>. This is the one case where the sheet's "don't share the offset" line is right.</p></div></div>
+
+<div class="quiz numeric" data-id="F3" data-answer="0"><p class="q">F3 A parent opens a 500-byte file, then forks. The child calls <code>lseek(fd, 0, SEEK_END)</code> and exits. The parent then calls <code>read(fd, buf, 100)</code>. What does read return?</p><div class="why"><p>The fork means the offset is shared. The child moved it to 500 (end of file), so the parent's read is at EOF and returns <strong>0</strong>.</p></div></div>
+
+<p><strong>Drill:</strong> 3 in a row.</p>
+<div id="d-fd"></div>
+</section>
+
+<!-- ================= UNIT 5 ================= -->
+<section data-topic="PTE → max pages" data-review="../quiz5/0010-what-fits-in-a-pte.html">
+<h2>4 · How many physical pages a PTE can name (S11, S12)</h2>
+<p class="callout"><span class="label">Rule</span>PPN bits = (PTE size in bits) − (bits taken). Max physical pages = 2<sup>PPN bits</sup>.<br><strong>Overlap allowed</strong> (I30.3): only the metadata is taken, so taken = metadata.<br><strong>No overlap / x86-style aligned</strong> (I30.4): the low <em>offset-bits</em> positions are reserved for the metadata, so taken = offset bits (when metadata ≤ offset bits).</p>
+<pre><code>S11  4-byte PTE = 32 bits, 6 metadata, 1024-B pages (offset 10 bits)
+     aligned: 32 − 10 = 22  →  2^22 = 4,194,304
+S12  overlap: 32 − 6  = 26  →  2^26 = 67,108,864</code></pre>
+<p>Steps: <strong>(1)</strong> PTE bytes × 8. <strong>(2)</strong> subtract metadata (overlap) or offset bits (aligned). <strong>(3)</strong> 2 to that power. Your 65,536 = 2<sup>16</sup> and 240 match none of these steps, so write out each step on paper. The sheet's <em>paragraph</em> swaps the two cases. Its coloured boxes are right.</p>
+
+<div class="quiz numeric" data-id="P1" data-answer="256"><p class="q">P1 2-byte PTEs with 4 bits of metadata, 256-byte pages. The PPN may <strong>not</strong> overlap offset positions. Max physical pages?</p><div class="why"><p>16 bits; offset = 8 bits reserved (8 ≥ 4). 16 − 8 = 8 → <strong>256</strong>.</p></div></div>
+<div class="quiz numeric" data-id="P2" data-answer="4096"><p class="q">P2 Same PTE, but overlap <strong>is</strong> allowed. Max physical pages?</p><div class="why"><p>16 − 4 = 12 → <strong>4096</strong>.</p></div></div>
+
+<p><strong>Drill:</strong> 3 in a row.</p>
+<div id="d-pte"></div>
+</section>
+
+<section data-topic="x86-64 levels" data-review="../quiz5/0003-multi-level-page-tables.html">
+<h2>5 · x86-64: which bits are L1 (S13, S14)</h2>
+<p class="callout"><span class="label">Rule: L1 is at the TOP</span>CR3 → <strong>L1</strong> → L2 → L3 → <strong>L4</strong> (the leaf, which holds the PPN). The first table you visit uses the <strong>highest</strong> bits.<br>
+<code>| L1: 47–39 | L2: 38–30 | L3: 29–21 | L4: 20–12 | offset: 11–0 |</code> &nbsp;(9, 9, 9, 9, 12 bits)</p>
+<p>Your S13 answer, 325, is exactly the <strong>L4</strong> index of that address. So your bit-splitting was right and only the numbering was backwards. Here is the whole address:</p>
+<pre><code>0x7f8a12345678  (top 16 bits are just zeros: 0x0000_7f8a_1234_5678)
+binary, 48 bits:  011111111 000101000 010010001 101000101 011001111000
+                  L1 = 255  L2 = 40   L3 = 145  L4 = 325  offset = 0x678
+Shortcut: offset = last 3 hex digits.  L1 = VA ÷ 2^39 (drop the fraction).</code></pre>
+<p class="callout"><span class="label">The x86-64 PTE, 64 bits</span>bit 63 = <strong>XD</strong> (execute disable) &nbsp;·&nbsp; bits 62–52 = <strong>unused (11)</strong> &nbsp;·&nbsp; bits 51–12 = <strong>PPN (40 bits)</strong> &nbsp;·&nbsp; bits 11–0 = flags (P, R/W, U/S, A, D, …).<br>You answered 16 for S14. That is the number of unused <em>VA</em> bits (64 − 48), which is a different count.</p>
+
+<div class="quiz numeric" data-id="X1" data-answer="148"><p class="q">X1 VA <code>0x00004a3c9e157b20</code>. What is the L1 index (decimal)?</p><div class="why"><p>Binary: <code>010010100 011110010 011110000 101010111 | b20</code>. The first group = 0b010010100 = <strong>148</strong>.</p></div></div>
+<div class="quiz numeric" data-id="X2" data-answer="343"><p class="q">X2 Same VA. What is the L4 index (decimal)?</p><div class="why"><p>The last 9-bit group before the offset: 0b101010111 = <strong>343</strong>.</p></div></div>
+<div class="quiz numeric" data-id="X3" data-answer="40"><p class="q">X3 How many bits is the PPN in an x86-64 PTE?</p><div class="why"><p>Bits 12–51: <strong>40</strong>. 40 + 12 offset bits gives the 52-bit physical address.</p></div></div>
+<div class="quiz numeric" data-id="X4" data-answer="11"><p class="q">X4 How many bits of an x86-64 PTE are unused?</p><div class="why"><p>52–62: <strong>11</strong>. Bit 63 is XD, which is used.</p></div></div>
+
+<p><strong>Drill:</strong> split the address into all four indices. 2 in a row.</p>
+<div id="d-x86"></div>
+</section>
+
+<!-- ================= UNITS 1–3 ================= -->
+<section data-topic="Units 1–3 quick fixes" data-review="../../reference/0006-crowd-sheet-errata.html">
+<h2>6 · Quick fixes for Units 1–3 (S1, S3, S5, S6)</h2>
+<p class="callout"><span class="label">Three rules</span><strong>Locals</strong> sit at <code>%rbp − 8k</code> for the k-th 8-byte local: −0x8, −0x10, −0x18, −0x20. They are hex multiples of 8. 0x16 is not a multiple of 8.<br><strong>Pipeline cycles</strong> = instructions + bubbles + <strong>4</strong>. The +4 is for the last instruction to drain through the pipeline. You answered 13 for S3: you left out the 4.<br><strong>Repeated passes over k blocks with an n-line cache</strong> (n &lt; k): direct-mapped uses the sheet's formula (2n − k) + 2(k − n)t. Fully associative LRU misses <strong>every</strong> time: kt.</p>
+
+<div class="quiz" data-id="Q1" data-answer="3"><p class="q">Q1 A function keeps four 8-byte locals below the saved <code>%rbp</code>. Where is the fourth?</p><ol class="opts"><li><code>%rbp − 0x08</code></li><li><code>%rbp − 0x18</code></li><li><code>%rbp − 0x32</code></li><li><code>%rbp − 0x20</code></li></ol><div class="why"><p>4 × 8 = 32 = <strong>0x20</strong>. −0x32 is the decimal/hex mix-up again.</p></div></div>
+<div class="quiz numeric" data-id="Q2" data-answer="29"><p class="q">Q2 20 instructions and 5 bubbles on the 5-stage pipeline. Total cycles?</p><div class="why"><p>20 + 5 + 4 = <strong>29</strong>.</p></div></div>
+<div class="quiz numeric" data-id="Q3" data-answer="11"><p class="q">Q3 A direct-mapped cache with 4 lines starts empty. 5 block-aligned blocks are read front to back, 4 times. How many misses?</p><div class="why"><p>(8 − 5) + 2·1·4 = <strong>11</strong>. Trace: blocks 0–4 → lines 0,1,2,3,0. Pass 1 has 5 misses. Each later pass, blocks 0 and 4 evict each other: 2 misses. 5 + 2·3 = 11.</p></div></div>
+<div class="quiz numeric" data-id="Q4" data-answer="20"><p class="q">Q4 Same as Q3, but the cache is fully associative with LRU. How many misses?</p><div class="why"><p>kt = 5 × 4 = <strong>20</strong>. Every block was evicted just before you come back to it.</p></div></div>
+</section>
+
+<h2>Score by section</h2>
+<div id="score"></div>
+<p>Copy your results and paste them to me. Write down your drill scores too (for example, "disk 2/2, fd 3/4").</p>
+
+<p class="cite">Sources: slides 4.2 (fd sharing), 4.5 p.45 (links), 5.4 p.41–43 (x86-64 levels and PTE), the PL keys for I30.3/I30.4, and <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-disks.pdf">OSTEP ch. 37</a> (disk time).</p>
+<p class="ask">If any rule here disagrees with something you've seen on PrairieLearn, paste it to me.</p>
+
+<nav class="lesson-nav"><a href="0002-trust-your-sheet.html">← Lesson 2: Trust your sheet</a><a href="index.html">Final exam plan →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/vm3.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+Score.mount(document.getElementById('score'));
+FS.disk(document.getElementById('d-disk'));
+FS.fd(document.getElementById('d-fd'));
+VM3.pte(document.getElementById('d-pte'));
+FS.card(document.getElementById('d-x86'), function () {
+  function r(n) { return Math.floor(Math.random() * n); }
+  var ix = [1 + r(255), r(512), r(512), r(512)], off = r(4096);
+  var va = ((ix[0] * 512 + ix[1]) * 512 + ix[2]) * 512 + ix[3];
+  va = va * 4096 + off;
+  var h = va.toString(16); while (h.length < 16) h = '0' + h;
+  function b(n, w) { var s = n.toString(2); while (s.length < w) s = '0' + s; return s; }
+  var bin = b(ix[0], 9) + ' ' + b(ix[1], 9) + ' ' + b(ix[2], 9) + ' ' + b(ix[3], 9) + ' | ' + b(off, 12);
+  var names = ['L1 (bits 47–39)', 'L2 (bits 38–30)', 'L3 (bits 29–21)', 'L4 (bits 20–12)'];
+  var parts = ix.map(function (v, i) { return { label: names[i] + ' index', answer: v, how: 'group ' + (i + 1) + ' of the binary = ' + b(v, 9) + ' = ' + v }; });
+  parts.push({ label: 'Offset (hex)', kind: 'txt', ph: 'hex', text: off.toString(16), alts: ['0x' + off.toString(16), ('00' + off.toString(16)).slice(-3), '0x' + ('00' + off.toString(16)).slice(-3)], how: 'the last 3 hex digits' });
+  return { q: 'x86-64 VA <code>0x' + h + '</code>. Give each index in decimal.', parts: parts,
+    extra: '<p><code>' + bin + '</code></p>' };
+});
+</script>
+</body>
+</html>
