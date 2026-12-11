@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Units 1–2 from the In-Class Sets</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 4</div>
+  <h1>Units 1–2 from the In-Class Sets</h1>
+  <p class="subtitle">This lesson is built from the I2–I13 statements you pasted. It covers the same question types with new numbers: condition codes, next-PC arithmetic, what each instruction touches (the I5 logic blocks), latency and throughput, nops, Flynn, buffering, and the buffer-overflow stack. Your weakest in-class sets were I3.1–I3.2 (next PC), I5 (logic blocks), I7.7 (throughput) and I8, so those sections are the longest. About 40 minutes.</p>
+</header>
+
+<!-- ========== A ========== -->
+<section data-topic="Condition codes (I2)" data-review="../0007-encoding-and-seq-stages.html">
+<h2>1 · Condition codes (I2)</h2>
+<p class="callout"><span class="label">Rule</span>Only <strong>OPq</strong> (addq, subq, andq, xorq, mulq, divq, modq) sets the CCs. Moves, push/pop, call/ret and jumps never do.<br><strong>ZF</strong> = result is 0 &nbsp;·&nbsp; <strong>SF</strong> = result is negative &nbsp;·&nbsp; <strong>OF</strong> = signed overflow. Logical ops (andq, xorq) always <em>clear</em> OF.<br><code>subq rA, rB</code> computes <strong>rB − rA</strong> and puts the result in rB.</p>
+
+<div class="quiz" data-id="A1" data-answer="0,1"><p class="q">A1 Which condition codes can <code>xorq</code> set to 1?</p><ol class="opts"><li>ZF</li><li>SF</li><li>OF</li><li>None</li></ol><div class="why"><p>ZF and SF. A logical op can't overflow, so OF is always cleared.</p></div></div>
+
+<div class="quiz" data-id="A2" data-answer="1" data-multi><p class="q">A2 <code>irmovq $5, %rax</code>; <code>irmovq $3, %rbx</code>; <code>subq %rax, %rbx</code>. Which are set? (select all)</p><ol class="opts"><li>ZF</li><li>SF</li><li>OF</li><li>None are set</li></ol><div class="why"><p>rbx = rbx − rax = 3 − 5 = −2: negative, not zero → <strong>SF</strong> only. If you computed 5 − 3 you reversed the operands.</p></div></div>
+
+<div class="quiz" data-id="A3" data-answer="3" data-multi><p class="q">A3 <code>irmovq $0x16, %rbx</code>; <code>irmovq $0x7, %r13</code>; <code>andq %rbx, %r13</code>. Which are set?</p><ol class="opts"><li>ZF</li><li>SF</li><li>OF</li><li>None are set</li></ol><div class="why"><p>10110 &amp; 00111 = 00110 = 6: not zero and positive → <strong>none</strong>. (I2.4's 0x12 &amp; 0x5 = 0 sets ZF.)</p></div></div>
+
+<div class="quiz" data-id="A4" data-answer="2"><p class="q">A4 Which single instruction tests whether <code>%r9</code> is 0 (so that <code>je</code> can follow) without changing <code>%r9</code>?</p><ol class="opts"><li><code>xorq %r9, %r9</code></li><li><code>subq %r9, %r9</code></li><li><code>andq %r9, %r9</code></li><li><code>rrmovq %r9, %r9</code></li></ol><div class="why"><p>x &amp; x = x, so the register is unchanged and ZF = 1 exactly when x = 0. xorq and subq always give 0, which destroys the value. rrmovq doesn't set the CCs.</p></div></div>
+
+<div class="quiz" data-id="A5" data-answer="1"><p class="q">A5 Why can <code>xorq %rcx, %rcx</code> replace <code>irmovq $0, %rcx</code>, and what's the catch?</p><ol class="opts"><li>it's shorter; no catch</li><li>it's shorter (2 bytes vs 10), but it also sets the CCs (ZF = 1)</li><li>it uses fewer instructions</li><li>it's faster because it skips the ALU</li></ol><div class="why"><p>OPq = 2 bytes, irmovq = 10. It's the same number of instructions. Because it changes the CCs, you can't swap the two freely when a later jump depends on the flags.</p></div></div>
+</section>
+
+<!-- ========== B ========== -->
+<section data-topic="Next PC (I3.1–3.2)" data-review="../0007-encoding-and-seq-stages.html">
+<h2>2 · Address of the next instruction (I3.1, I3.2)</h2>
+<p class="callout"><span class="label">Instruction lengths (memorise)</span>
+<strong>1</strong>: halt, nop, ret &nbsp;·&nbsp; <strong>2</strong>: rrmovq/cmovXX, OPq (incl. mulq/divq/<strong>modq</strong>), pushq, popq &nbsp;·&nbsp; <strong>9</strong>: jXX, call &nbsp;·&nbsp; <strong>10</strong>: irmovq, rmmovq, mrmovq<br>
+valP = PC + length. Next PC = valP, except: <strong>call</strong> → valC, <strong>jXX taken</strong> → valC, <strong>ret</strong> → valM (read from the stack, so you can't know it from the instruction alone: the "enter 0" case).</p>
+<p>Add in hex. 0x28c + 9 = 0x295 (c + 9 = 21 = 0x15, carry 1).</p>
+
+<div class="quiz numeric text" data-id="B1" data-answer="2a50|0x2a50"><p class="q">B1 Executing <code>mulq</code> at 0x2a4e. Next instruction address? (hex)</p><div class="why"><p>OPq = 2 bytes: <strong>0x2a50</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="B2" data-answer="408|0x408"><p class="q">B2 <code>jne 0x500</code> at 0x3ff, <strong>not</strong> taken. Next address?</p><div class="why"><p>0x3ff + 9 = <strong>0x408</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="B3" data-answer="500|0x500"><p class="q">B3 Same jump, taken. Next address?</p><div class="why"><p>valC = <strong>0x500</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="B4" data-answer="208|0x208"><p class="q">B4 <code>call 0x900</code> at 0x1ff. What value does it push on the stack?</p><div class="why"><p>The return address = valP = 0x1ff + 9 = <strong>0x208</strong>. Execution continues at 0x900.</p></div></div>
+<div class="quiz numeric text" data-id="B5" data-answer="0|0x0"><p class="q">B5 <code>ret</code> at 0x123. Next address? (enter 0 if there's not enough information)</p><div class="why"><p>ret jumps to whatever is on top of the stack, which you aren't told: <strong>0</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="B6" data-answer="1004|0x1004"><p class="q">B6 <code>irmovq</code> at 0xffa. Next address?</p><div class="why"><p>0xffa + 10 = 0xffa + 0xa = <strong>0x1004</strong>.</p></div></div>
+</section>
+
+<!-- ========== C ========== -->
+<section data-topic="What each instruction touches (I3, I5)" data-review="../0007-encoding-and-seq-stages.html">
+<h2>3 · What each instruction touches: the I5 logic blocks</h2>
+<p>Every I5 logic block is a question of the form "for this icode, which input goes out?" Learn the table below and you can answer I3.3–I3.6 and all eleven blocks. Try the questions first, then check the table.</p>
+
+<div class="quiz" data-id="C1" data-answer="1,3,5"><p class="q">C1 Which read data memory (not counting fetching the instruction bytes)?</p><ol class="opts"><li>rmmovq</li><li>mrmovq</li><li>pushq</li><li>popq</li><li>call</li><li>ret</li><li>jXX</li></ol><div class="why"><p><strong>mrmovq, popq, ret</strong> (MemCntrl = 2). ret reads the return address.</p></div></div>
+<div class="quiz" data-id="C2" data-answer="0,2,4"><p class="q">C2 Which write data memory?</p><ol class="opts"><li>rmmovq</li><li>mrmovq</li><li>pushq</li><li>popq</li><li>call</li><li>ret</li></ol><div class="why"><p><strong>rmmovq, pushq, call</strong> (MemCntrl = 4). call writes valP.</p></div></div>
+<div class="quiz" data-id="C3" data-answer="0,2,4"><p class="q">C3 Which <em>must</em> read or write a register that isn't rA or rB (the PC counts only if it's set to something other than the next instruction)?</p><ol class="opts"><li>pushq</li><li>irmovq</li><li>call</li><li>OPq</li><li>ret</li><li>mrmovq</li></ol><div class="why"><p>%rsp is implicit in <strong>pushq, call, ret</strong> (and popq). call and ret also redirect the PC. irmovq, OPq and mrmovq use only rA/rB.</p></div></div>
+<div class="quiz" data-id="C4" data-answer="0,3"><p class="q">C4 Which can produce a value that's written into the register file?</p><ol class="opts"><li>the ALU (valE)</li><li>the status register</li><li>the PC</li><li>data memory (valM)</li></ol><div class="why"><p>Only <strong>valE</strong> (dstE) and <strong>valM</strong> (dstM) reach the register file. call's valP goes to <em>memory</em>, not a register.</p></div></div>
+<div class="quiz" data-id="C5" data-answer="0"><p class="q">C5 <code>popq %rbx</code>: what does the <strong>Addr</strong> block output?</p><ol class="opts"><li>valA (old %rsp)</li><li>valE (old %rsp + 8)</li><li>valC</li><li>valP</li></ol><div class="why"><p>pop and ret read at the <strong>old</strong> top, which is valA. push and call write at the new top (valE).</p></div></div>
+<div class="quiz" data-id="C6" data-answer="2"><p class="q">C6 <code>call</code>: what does the <strong>Data</strong> block output (the value written to memory)?</p><ol class="opts"><li>valA</li><li>valC</li><li>valP</li><li>valE</li></ol><div class="why"><p>call pushes the return address = <strong>valP</strong>. rmmovq and pushq write valA.</p></div></div>
+<div class="quiz" data-id="C7" data-answer="3"><p class="q">C7 <code>ret</code>: what does <strong>NextPC</strong> output?</p><ol class="opts"><li>valP</li><li>valC</li><li>valE</li><li>valM</li></ol><div class="why"><p>The return address was just read from the stack, so <strong>valM</strong>.</p></div></div>
+<div class="quiz" data-id="C8" data-answer="1"><p class="q">C8 <code>cmovle %rax, %rbx</code> when the condition is <strong>false</strong>: what does <strong>dstE</strong> output?</p><ol class="opts"><li>rB (%rbx)</li><li>0xF (NONE)</li><li>%rsp</li><li>rA (%rax)</li></ol><div class="why"><p>A conditional move whose condition fails writes nothing: <strong>NONE</strong>. That's why dstE takes <code>cond</code> as an input.</p></div></div>
+<div class="quiz" data-id="C9" data-answer="2"><p class="q">C9 <code>popq %rbx</code>: what do <strong>dstE</strong> and <strong>dstM</strong> output?</p><ol class="opts"><li>dstE = rbx, dstM = rsp</li><li>dstE = NONE, dstM = rbx</li><li>dstE = rsp, dstM = rbx</li><li>dstE = rsp, dstM = NONE</li></ol><div class="why"><p>pop updates %rsp from the ALU (valE = old + 8) <em>and</em> loads %rbx from memory (valM = rA).</p></div></div>
+<div class="quiz numeric" data-id="C10" data-answer="0"><p class="q">C10 <code>irmovq $7, %rdx</code>: what does <strong>AluB</strong> output? (number)</p><div class="why"><p><strong>0</strong>: valE = valC + 0. rrmovq also uses 0 (valE = valA + 0).</p></div></div>
+<div class="quiz" data-id="C11" data-answer="2"><p class="q">C11 The <strong>cond</strong> block for <code>jle</code> (ifun LE) is:</p><ol class="opts"><li>ZF</li><li>SF ^ OF</li><li>(SF ^ OF) | ZF</li><li>!ZF &amp; !(SF ^ OF)</li></ol><div class="why"><p>"less" = SF ^ OF; "or equal" adds ZF. G is the negation: !(SF^OF) &amp; !ZF.</p></div></div>
+
+<details class="callout"><summary><strong>The SEQ logic table</strong> (open after C1–C11)</summary>
+<table>
+<tr><th>Block</th><th>Output by icode</th></tr>
+<tr><td>IncrementPC (valP)</td><td>PC + 1: halt, nop, ret · +2: rrmovq, OPq, pushq, popq · +9: jXX, call · +10: irmovq, rmmovq, mrmovq</td></tr>
+<tr><td>NextPC</td><td>call → valC · jXX → cond ? valC : valP · ret → valM · else valP</td></tr>
+<tr><td>AluA</td><td>rrmovq, OPq → valA · irmovq, rmmovq, mrmovq → valC · call, pushq → −8 · ret, popq → +8</td></tr>
+<tr><td>AluB</td><td>OPq, rmmovq, mrmovq, push, pop, call, ret → valB · rrmovq, irmovq → 0</td></tr>
+<tr><td>srcB</td><td>OPq, rmmovq, mrmovq → rB · push, pop, call, ret → %rsp · else NONE</td></tr>
+<tr><td>dstE</td><td>rrmovq/cmov → cond ? rB : NONE · irmovq, OPq → rB · push, pop, call, ret → %rsp · else NONE</td></tr>
+<tr><td>dstM</td><td>mrmovq, popq → rA · else NONE</td></tr>
+<tr><td>Addr</td><td>rmmovq, mrmovq, pushq, call → valE · popq, ret → valA</td></tr>
+<tr><td>Data</td><td>rmmovq, pushq → valA · call → valP</td></tr>
+<tr><td>MemCntrl</td><td>2 (read): mrmovq, popq, ret · 4 (write): rmmovq, pushq, call · else 0</td></tr>
+<tr><td>setCC</td><td>OPq only</td></tr>
+<tr><td>cond</td><td>NC 1 · LE (SF^OF)|ZF · L SF^OF · E ZF · NE !ZF · GE !(SF^OF) · G !(SF^OF)&amp;!ZF</td></tr>
+</table>
+<p class="muted">Your PL-tested AluA and srcB match this table. The rest is CS:APP §4.3 SEQ.</p>
+</details>
+</section>
+
+<!-- ========== D ========== -->
+<section data-topic="Latency and throughput (I7)" data-review="../0006-latency-throughput-cpi.html">
+<h2>4 · Latency and throughput (I7)</h2>
+<p class="callout"><span class="label">Five formulas</span>k stages, register delay r.<br>
+<strong>SEQ</strong>: latency = Σ stages + r &nbsp;·&nbsp; next instruction finishes at T + (Σ + r) &nbsp;·&nbsp; throughput = 1000 ÷ (Σ + r) GIPS (ps → GIPS)<br>
+<strong>PIPE</strong>: cycle = max stage + r &nbsp;·&nbsp; latency = k × cycle &nbsp;·&nbsp; next finishes at T + cycle &nbsp;·&nbsp; throughput = 1000 ÷ cycle GIPS</p>
+<p>You missed I7.7 (SEQ throughput). It's the same Σ + r as the latency, turned upside down: 1000/355 = 2.817 GIPS.</p>
+
+<p>Stages 60, 45, 80, 50 ps, register delay 10 ps:</p>
+<div class="quiz numeric" data-id="D1" data-answer="245"><p class="q">D1 SEQ latency (ps)?</p><div class="why"><p>235 + 10 = <strong>245</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D2" data-answer="4.08" data-tol="0.04"><p class="q">D2 SEQ throughput (GIPS)?</p><div class="why"><p>1000 / 245 = <strong>4.08</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D3" data-answer="360"><p class="q">D3 PIPE latency (ps)?</p><div class="why"><p>cycle = 80 + 10 = 90; 4 × 90 = <strong>360</strong>. It's longer than SEQ.</p></div></div>
+<div class="quiz numeric" data-id="D4" data-answer="11.11" data-tol="0.11"><p class="q">D4 PIPE max throughput (GIPS)?</p><div class="why"><p>1000 / 90 = <strong>11.11</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D5" data-answer="90"><p class="q">D5 Pipelined: the first of two mrmovq finishes at T. The second finishes at T + ? ps</p><div class="why"><p>One cycle: <strong>90</strong>. (SEQ would be T + 245.)</p></div></div>
+<div class="quiz" data-id="D6" data-answer="0"><p class="q">D6 Pipelining helps most when…</p><ol class="opts"><li>the slowest stage is much longer than the register delay</li><li>there are many registers</li><li>there are thousands of stages</li></ol><div class="why"><p>Each stage pays r again. With thousands of stages the register overhead dominates.</p></div></div>
+<div class="quiz" data-id="D7" data-answer="2,5"><p class="q">D7 Pipelining… (select what is <strong>always</strong> true)</p><ol class="opts"><li>fetches several instructions from memory at the same time</li><li>is the only way to get parallelism in hardware</li><li>lets more than one instruction be in flight at once</li><li>needs a multi-core processor</li><li>removes all data hazards</li><li>lets different parts of the processor work concurrently</li></ol><div class="why"><p>Those two are the definition. It still fetches one instruction per cycle. Multi-core is another kind of parallelism. Pipelining <em>creates</em> hazards.</p></div></div>
+
+<p><strong>Drill:</strong> 3 in a row.</p>
+<div id="d-perf"></div>
+</section>
+
+<!-- ========== E ========== -->
+<section data-topic="Nops for hazards (I8)" data-review="../0005-pipeline-snapshots.html">
+<h2>5 · How many nops (I8)</h2>
+<p class="callout"><span class="label">Rule (no forwarding, no stalling)</span>A reader must be at distance ≥ 4 from the writer it depends on (distance 1 = the very next instruction). <strong>nops = 4 − distance</strong>. Remember the <em>hidden</em> registers: push, pop, call and ret all read <em>and</em> write %rsp. A write after a read (WAR) is not a hazard.</p>
+
+<pre><code>Ln_0: irmovq $8, %rcx
+Ln_1: mrmovq 0(%rdx), %rax
+Ln_2: addq   %rcx, %rbx      ← reads %rcx from Ln_0 (distance 2)
+Ln_3: subq   %rax, %rsi      ← reads %rax from Ln_1 (distance 2)</code></pre>
+<div class="quiz numeric" data-id="E1" data-answer="2"><p class="q">E1 The first hazard is at line 2. How many nops fix it?</p><div class="why"><p>4 − 2 = <strong>2</strong>. Those 2 nops also push Ln_3 to distance 4 from Ln_1, so no more are needed.</p></div></div>
+
+<pre><code>Ln_0: rrmovq %rdi, %r10
+Ln_1: popq   %rbx
+Ln_2: andq   %r11, %rdi
+Ln_3: pushq  %r8</code></pre>
+<div class="quiz" data-id="E2" data-answer="3"><p class="q">E2 First line that could misbehave because of a data hazard?</p><ol class="opts"><li>line 1</li><li>line 2</li><li>line 3: pushq reads %r8</li><li>line 3: pushq reads %rsp written by popq</li><li>no hazard</li></ol><div class="why"><p>popq writes %rsp. pushq (distance 2) reads %rsp → 2 nops. Ln_2 writes %rdi <em>after</em> Ln_0 read it (WAR), which is harmless.</p></div></div>
+
+<pre><code>Ln_0: rrmovq %rdi, %r10
+Ln_1: andq   %r11, %rdi
+Ln_2: irmovq $1, %r8
+Ln_3: addq   %r9, %r12</code></pre>
+<div class="quiz" data-id="E3" data-answer="4"><p class="q">E3 First hazard?</p><ol class="opts"><li>line 1</li><li>line 2</li><li>line 3</li><li>line 1 and line 3</li><li>no data hazard</li></ol><div class="why"><p>No instruction reads a register that an earlier one wrote. %rdi is read and <em>then</em> written. <strong>No hazard.</strong></p></div></div>
+</section>
+
+<!-- ========== F ========== -->
+<section data-topic="Parallelism + buffering (I12, I13)" data-review="../quiz3/0008-parallelism-and-hazards.html">
+<h2>6 · Flynn, and why buffering is fast (I12, I13)</h2>
+<p class="callout"><span class="label">Flynn</span><strong>SISD</strong>: one plain core · <strong>SIMD</strong>: one instruction over many data items (GPU, AVX vectors) · <strong>MIMD</strong>: independent cores running their own code (multi-core, multi-threaded servers, clusters) · <strong>MISD</strong>: several operations applied to the same data stream (rare).<br>
+A <strong>single-threaded</strong> program only gets faster from a faster single core (pipelining). Extra cores help only when there are many independent jobs.</p>
+
+<div class="quiz" data-id="F1" data-answer="1"><p class="q">F1 A GPU applies the same shader to every pixel.</p><ol class="opts"><li>SISD</li><li>SIMD</li><li>MIMD</li><li>MISD</li></ol><div class="why"><p><strong>SIMD.</strong></p></div></div>
+<div class="quiz" data-id="F2" data-answer="2"><p class="q">F2 A multi-threaded web server on an 8-core machine.</p><ol class="opts"><li>SISD</li><li>SIMD</li><li>MIMD</li><li>MISD</li></ol><div class="why"><p><strong>MIMD</strong>: each core runs its own instruction stream on its own data.</p></div></div>
+<div class="quiz" data-id="F3" data-answer="0" data-multi><p class="q">F3 Which make <em>one</em> run of your (single-threaded) y86 simulator faster than a non-pipelined single core?</p><ol class="opts"><li>a pipelined processor</li><li>a multi-core processor</li><li>a hyper-threaded processor</li><li>a distributed system</li></ol><div class="why"><p>Only <strong>pipelining</strong>. A single thread can't use more cores. To grade 200 simulators at once, though, all four would help.</p></div></div>
+
+<p class="callout"><span class="label">Buffering (I13)</span><code>write</code> is a <strong>system call</strong>, so each one costs a trip into the OS. <code>fwrite/fprintf</code> (stdio) copies into a user-space buffer and calls <code>write</code> only when the buffer fills. Writing 1 byte at a time with <code>write</code> is slow. With <code>fwrite</code> it's as fast as writing 4096-byte blocks yourself. Opening with <code>O_SYNC</code> makes every write wait for the disk, which is slower still.</p>
+<div class="quiz numeric" data-id="F4" data-answer="245"><p class="q">F4 A program writes 1,000,000 bytes through stdio with a 4096-byte buffer. About how many <code>write</code> system calls does it make?</p><div class="why"><p>⌈1,000,000 / 4096⌉ = <strong>245</strong> (244 full buffers plus the flush at close). Writing 1 byte per <code>write</code> would take 1,000,000 calls.</p></div></div>
+</section>
+
+<!-- ========== G ========== -->
+<section data-topic="Stack + buffer overflow (I4)" data-review="../quiz1/0002-stack-frames-and-arrays.html">
+<h2>7 · The return address and the buffer overflow (I4)</h2>
+<pre><code>0x000: irmovq $0x3000, %rsp
+0x00a: irmovq data, %rdi
+0x014: call   f
+0x01d: halt</code></pre>
+<div class="quiz numeric text" data-id="G1" data-answer="1d|0x1d"><p class="q">G1 What return address does <code>call f</code> push? (hex)</p><div class="why"><p>0x14 + 9 = <strong>0x1d</strong>. That's the same 0x1D as the course solution for I4.4.</p></div></div>
+<div class="quiz numeric text" data-id="G2" data-answer="2ff8|0x2ff8"><p class="q">G2 At what address is it stored?</p><div class="why"><p>call does %rsp − 8 and then writes: <strong>0x2ff8</strong>.</p></div></div>
+<div class="quiz numeric" data-id="G3" data-answer="7"><p class="q">G3 f allocates a <strong>0x30</strong>-byte buffer directly below its return address and copies 8-byte quads into it until it reaches a 0. Which quad (1st, 2nd, …) of the attacker's data overwrites the return address?</p><div class="why"><p>0x30 = 48 bytes = 6 quads fill the buffer, so the <strong>7th</strong> lands on the return address. With I4's 0x20 buffer it's the 5th.</p></div></div>
+</section>
+
+<h2>Score by section</h2>
+<div id="score"></div>
+<p>Copy your results and paste them to me, along with your timing drill streak.</p>
+
+<p class="cite">Sources: the I2–I13 statements you pasted (saved with my answers in <code>learn/INCLASS-UNITS-1-2.md</code>), the course y86 reference (instruction lengths), slides 2.1/2.5 (timing), CS:APP §4.3 (the SEQ table) and §10.10 (stdio buffering).</p>
+<p class="ask">If a PL variant disagrees with any of these (especially D7 and the Flynn ones), paste it to me.</p>
+
+<nav class="lesson-nav"><a href="0003-fix-lesson2-misses.html">← Lesson 3: Fix the Lesson 2 misses</a><a href="index.html">Final exam plan →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/perf.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+Score.mount(document.getElementById('score'));
+Perf.timing(document.getElementById('d-perf'));
+</script>
+</body>
+</html>

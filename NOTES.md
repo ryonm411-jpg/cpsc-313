@@ -116,3 +116,9 @@
 - Final Lesson 1: 7/8 fixed (missed C5: write hand leaves the use bit alone), TLB drill 1/1, clock drill 0/1 (didn't clear use bits the hand passes on the way to the victim). Two-handed drill not tried. Record: learning-records/0002.
 - STUDENT: most PL assignments have NOT been attempted. Gradebook-based "weak areas" removed from final/MISSION.md. Asked the student to verify the list of assignment statements I have vs. missing.
 - Lesson 2: 3/14 (U1 1/2, U2 1/2, U3 1/3, U4 0/3, U5 0/4). Notable: S13 = 325 is the L4 index, so the levels are numbered backwards. The fd-offset-after-fork miss has now happened 3 times. Built final/0003-fix-lesson2-misses.html (rule card + fresh Qs per miss; drills FS.disk, FS.fd, VM3.pte and a new inline x86 index drill checked 2000× in node). Checked: D1 11.78, L1 2, L3 3, F1 30, F2 40, F3 0, P1 256, P2 4096, X1 148, X2 343, Q3 11, Q4 20. Record: learning-records/0003.
+
+## 2026-12-11 — In-class sets I1–I8, I12, I13 pasted
+- Saved, condensed with my answers and attempt status, in INCLASS-UNITS-1-2.md. Real attempts: I1 (2/11 items), I2 14/15, I3 11/15 (missed next-PC variants), I4 done, I5 only aluA + srcB (9 blocks unsubmitted), I6 done, I7 partial (7.7 SEQ throughput wrong), I8 2/10, I12 1.5/5, I13 not attempted. Only I8.1 was pasted from I8.
+- UNCONFIRMED keys: I2.5 "could always use irmovq" (I say false: xorq sets the CCs), I7.2 whether "increases throughput/latency" count as always, I12.3 MISD, I12.5 more machines, I13 (code not seen).
+- Built final/0004-units-1-2-inclass-sets.html (35 Qs, new numbers; Perf.timing drill). Checked: B1 2a50, B2 408, B4 208, B6 1004, D 245/4.08/360/11.11/90, A2 SF, A3 none, E1 2 nops, E2 pushq via %rsp, F4 245, G1 0x1d, G2 0x2ff8, G3 7th.
+- Still missing (Units 1–3): I8.2+, I9.2, I14–I16, I18–I21, I23, P1–P7, P11–P22, R1, R3.1.
