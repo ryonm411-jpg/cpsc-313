@@ -150,8 +150,8 @@ A <strong>single-threaded</strong> program only gets faster from a faster single
 0x00a: irmovq data, %rdi
 0x014: call   f
 0x01d: halt</code></pre>
-<div class="quiz numeric text" data-id="G1" data-answer="1d|0x1d"><p class="q">G1 What return address does <code>call f</code> push? (hex)</p><div class="why"><p>0x14 + 9 = <strong>0x1d</strong>. That's the same 0x1D as the course solution for I4.4.</p></div></div>
-<div class="quiz numeric text" data-id="G2" data-answer="2ff8|0x2ff8"><p class="q">G2 At what address is it stored?</p><div class="why"><p>call does %rsp − 8 and then writes: <strong>0x2ff8</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="G1" data-answer="1d|0x1d|01d|0x01d|001d|0x001d"><p class="q">G1 What return address does <code>call f</code> push? (hex)</p><div class="why"><p>0x14 + 9 = <strong>0x1d</strong>. That's the same 0x1D as the course solution for I4.4.</p></div></div>
+<div class="quiz numeric text" data-id="G2" data-answer="2ff8|0x2ff8|02ff8|0x02ff8"><p class="q">G2 At what address is it stored?</p><div class="why"><p>call does %rsp − 8 and then writes: <strong>0x2ff8</strong>.</p></div></div>
 <div class="quiz numeric" data-id="G3" data-answer="7"><p class="q">G3 f allocates a <strong>0x30</strong>-byte buffer directly below its return address and copies 8-byte quads into it until it reaches a 0. Which quad (1st, 2nd, …) of the attacker's data overwrites the return address?</p><div class="why"><p>0x30 = 48 bytes = 6 quads fill the buffer, so the <strong>7th</strong> lands on the return address. With I4's 0x20 buffer it's the 5th.</p></div></div>
 </section>
 
@@ -162,7 +162,7 @@ A <strong>single-threaded</strong> program only gets faster from a faster single
 <p class="cite">Sources: the I2–I13 statements you pasted (saved with my answers in <code>learn/INCLASS-UNITS-1-2.md</code>), the course y86 reference (instruction lengths), slides 2.1/2.5 (timing), CS:APP §4.3 (the SEQ table) and §10.10 (stdio buffering).</p>
 <p class="ask">If a PL variant disagrees with any of these (especially D7 and the Flynn ones), paste it to me.</p>
 
-<nav class="lesson-nav"><a href="0003-fix-lesson2-misses.html">← Lesson 3: Fix the Lesson 2 misses</a><a href="index.html">Final exam plan →</a></nav>
+<nav class="lesson-nav"><a href="0003-fix-lesson2-misses.html">← Lesson 3: Fix the Lesson 2 misses</a><a href="0005-cumulative-diagnostic.html">Lesson 5: Cumulative diagnostic →</a></nav>
 </main>
 <script src="../../assets/quiz.js"></script>
 <script src="../../assets/perf.js"></script>

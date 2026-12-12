@@ -122,3 +122,5 @@
 - UNCONFIRMED keys: I2.5 "could always use irmovq" (I say false: xorq sets the CCs), I7.2 whether "increases throughput/latency" count as always, I12.3 MISD, I12.5 more machines, I13 (code not seen).
 - Built final/0004-units-1-2-inclass-sets.html (35 Qs, new numbers; Perf.timing drill). Checked: B1 2a50, B2 408, B4 208, B6 1004, D 245/4.08/360/11.11/90, A2 SF, A3 none, E1 2 nops, E2 pushq via %rsp, F4 245, G1 0x1d, G2 0x2ff8, G3 7th.
 - Still missing (Units 1–3): I8.2+, I9.2, I14–I16, I18–I21, I23, P1–P7, P11–P22, R1, R3.1.
+- Lesson 4: 24/39 (G1 "01d" was right; grader fixed to accept leading zeros). Misses: hex carries, SEQ table, stack addresses, hidden %rsp, D6/D7. Record: learning-records/0004. Lesson 3 results not reported yet.
+- Built final/0005-cumulative-diagnostic.html (36 Qs, 5 units, sheets-only). Checked in node: 2002, 400, 4ff8, 5th quad (buffer 3 + saved rbp), 77, −10, 3 nops, 1.28, 4.55/11.11, tag 18, DM 5 misses, FA 15, 1.67, AMAT 12, c+2d 102, MSI M→I, 8.03, dup → 3, offset 35, 4,243,456, 3 reads, links 2, dir 4, fork 4, PA 57c, 2 levels, L1 36, 2^20, CoW, clock evicts c / d's bit 0.

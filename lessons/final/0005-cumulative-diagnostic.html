@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cumulative Diagnostic</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 5</div>
+  <h1>Cumulative Diagnostic</h1>
+  <p class="subtitle">36 questions across all five units. They are exam-style, with new numbers, and they also retest what you missed in Lessons 1–4. Work the way you will in the CBTF: with the allowed sheets only (y86 reference, cache summary, Amdahl, MESI diagram, man pages, crowd sheet) and no lessons open. About 60 minutes. The score by topic at the bottom decides what the last week covers.</p>
+</header>
+
+<p class="callout"><span class="label">Rules</span>Answer every question, even if you have to guess: a blank tells me nothing. Hex answers can be typed with or without <code>0x</code>. Don't open the explanations until you've answered.</p>
+
+<!-- ========== UNIT 1 ========== -->
+<section data-topic="U1 · y86 + stack" data-review="0004-units-1-2-inclass-sets.html">
+<h2>Unit 1 · y86, representation and the stack</h2>
+
+<div class="quiz numeric text" data-id="1.1" data-answer="2002|0x2002"><p class="q">1.1 <code>rmmovq</code> at 0x1ff8. Address of the next instruction?</p><div class="why"><p>10 bytes: 0x1ff8 + 0xa → 8 + a = 18 = 0x12, write 2, carry 1 → f + 1 = 0x10, write 0, carry 1 → f + 1 = 0x10, write 0, carry 1 → 1 + 1 = 2: <strong>0x2002</strong>. Carry through each hex digit, just like decimal, at 16.</p></div></div>
+
+<div class="quiz numeric text" data-id="1.2" data-answer="400|0x400|0400|0x0400"><p class="q">1.2 <code>pushq %rbx</code> at 0x3fe. Address of the next instruction?</p><div class="why"><p>2 bytes: <strong>0x400</strong>.</p></div></div>
+
+<p>For 1.3–1.4: <code>%rsp</code> = 0x5000, and <code>call f</code> sits at 0x40.</p>
+<div class="quiz numeric text" data-id="1.3" data-answer="4ff8|0x4ff8|04ff8"><p class="q">1.3 At what address does <code>call</code> store the return address?</p><div class="why"><p>%rsp − 8 = <strong>0x4ff8</strong>. The value stored there is 0x40 + 9 = 0x49. (Lesson 4 G2: the question asks <em>where</em>, which is the stack address, not the code address.)</p></div></div>
+
+<div class="quiz numeric" data-id="1.4" data-answer="5"><p class="q">1.4 f then runs <code>pushq %rbp</code> and moves <code>%rsp</code> down 0x18 to make a buffer at the new <code>%rsp</code>. An unchecked copy writes 8-byte quads into the buffer, going up. Which quad (1st, 2nd, …) overwrites the return address?</p><div class="why"><p>From the buffer upward: 3 quads of buffer (0x18 = 24 bytes), then the saved %rbp (4th), then the return address: the <strong>5th</strong>. Draw the stack: each slot is 8 bytes, and higher addresses are toward the caller.</p></div></div>
+
+<div class="quiz numeric text" data-id="1.5" data-answer="77|0x77"><p class="q">1.5 The quad 0x1122334455667788 is stored at address 0x100 (y86 is little-endian). Which byte is at 0x101?</p><div class="why"><p>Little-endian stores the least significant byte first: 0x100 = 88, <strong>0x101 = 77</strong>, …, 0x107 = 11.</p></div></div>
+
+<div class="quiz numeric" data-id="1.6" data-answer="-10"><p class="q">1.6 The 8-bit two's-complement value 0xF6, in decimal?</p><div class="why"><p>0xF6 = 246; 246 − 256 = <strong>−10</strong>. (Or flip the bits and add 1: 0x09 + 1 = 10, so −10.)</p></div></div>
+
+<div class="quiz" data-id="1.7" data-answer="3"><p class="q">1.7 <code>popq %rdi</code>: which registers are written?</p><ol class="opts"><li>%rdi only</li><li>%rsp only</li><li>neither, it only reads memory</li><li>%rsp (from valE) and %rdi (from valM)</li></ol><div class="why"><p>Pop writes both: dstE = %rsp (old + 8), dstM = rA. (Lesson 4 C9.)</p></div></div>
+
+<div class="quiz" data-id="1.8" data-answer="1,3,5"><p class="q">1.8 Which instructions read data memory?</p><ol class="opts"><li>rmmovq</li><li>mrmovq</li><li>pushq</li><li>popq</li><li>call</li><li>ret</li></ol><div class="why"><p>mrmovq, popq, ret (the "m" in <strong>m</strong>rmovq is the source). (Lesson 4 C1.)</p></div></div>
+</section>
+
+<!-- ========== UNIT 2 ========== -->
+<section data-topic="U2 · pipelining" data-review="../../reference/0001-pipeline-hazards-cheatsheet.html">
+<h2>Unit 2 · Pipelining</h2>
+
+<div class="quiz" data-id="2.1" data-answer="0"><p class="q">2.1 Full forwarding: <code>addq %rax, %rbx</code> is immediately followed by <code>rrmovq %rbx, %rcx</code>. Where does the rrmovq get %rbx, and how many stalls?</p><ol class="opts"><li>e_valE, 0 stalls</li><li>M_valE, 0 stalls</li><li>m_valM, 1 stall</li><li>the register file, 3 stalls</li></ol><div class="why"><p>The adjacent instruction's ALU result is produced in E this cycle: <strong>e_valE</strong>, no stall.</p></div></div>
+
+<div class="quiz" data-id="2.2" data-answer="2"><p class="q">2.2 Full forwarding: <code>mrmovq 0(%rdi), %rax</code> is immediately followed by <code>addq %rax, %rbx</code>.</p><ol class="opts"><li>e_valE, 0 stalls</li><li>M_valM, 0 stalls</li><li>m_valM, 1 stall</li><li>W_valM, 2 stalls</li></ol><div class="why"><p>Load/use: the value only exists after memory, so <strong>1 stall, then m_valM</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="2.3" data-answer="3"><p class="q">2.3 Without forwarding: <code>popq %rbx</code> is immediately followed by <code>rrmovq %rsp, %rax</code>. How many nops are needed between them?</p><div class="why"><p>popq writes <strong>%rsp</strong> too. Distance 1 → 4 − 1 = <strong>3</strong>. (Lesson 4 E2: watch for the hidden %rsp.)</p></div></div>
+
+<div class="quiz numeric" data-id="2.4" data-answer="3"><p class="q">2.4 How many bubbles does a <code>ret</code> cost on PIPE?</p><div class="why"><p><strong>3</strong>: the next PC is only known after ret reads memory.</p></div></div>
+
+<div class="quiz numeric" data-id="2.5" data-answer="1.28" data-tol="0.006"><p class="q">2.5 A program runs 50 instructions (including halt) with 6 stall cycles and 4 squashed (bubble) cycles. Whole-program CPI (course convention, with fill)?</p><div class="why"><p>(50 + 4 + 6 + 4) / 50 = 64/50 = <strong>1.28</strong>.</p></div></div>
+
+<p>Stages 30, 70, 40, 60 ps, register delay 20 ps.</p>
+<div class="quiz numeric" data-id="2.6" data-answer="4.55" data-tol="0.03"><p class="q">2.6 SEQ throughput (GIPS)?</p><div class="why"><p>1000 / (200 + 20) = <strong>4.55</strong>.</p></div></div>
+<div class="quiz numeric" data-id="2.7" data-answer="11.11" data-tol="0.06"><p class="q">2.7 PIPE throughput (GIPS)?</p><div class="why"><p>1000 / (70 + 20) = <strong>11.11</strong>.</p></div></div>
+</section>
+
+<!-- ========== UNIT 3 ========== -->
+<section data-topic="U3 · caches" data-review="../quiz3/index.html">
+<h2>Unit 3 · Caches</h2>
+
+<div class="quiz numeric" data-id="3.1" data-answer="18"><p class="q">3.1 32-bit addresses, a 64 KB 4-way set-associative cache with 64-byte lines. How many tag bits?</p><div class="why"><p>lines = 65536/64 = 1024; sets = 1024/4 = 256 → index 8 bits; offset 6 bits; tag = 32 − 8 − 6 = <strong>18</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="3.2" data-answer="5"><p class="q">3.2 Direct-mapped, 4 lines of 16 bytes, starts empty. Byte reads at 0x00, 0x04, 0x40, 0x08, 0x10, 0x44. How many misses?</p><div class="why"><p>block = addr/16, line = block mod 4. 0x00 (b0, L0) miss · 0x04 (b0) hit · 0x40 (b4, L0) miss, evicts b0 · 0x08 (b0, L0) miss · 0x10 (b1, L1) miss · 0x44 (b4, L0) miss → <strong>5</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="3.3" data-answer="15"><p class="q">3.3 A fully associative LRU cache with 4 lines. 5 blocks are read front to back, 3 times. Misses?</p><div class="why"><p>k &gt; lines with LRU → every access misses: 5 × 3 = <strong>15</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="3.4" data-answer="1.67" data-tol="0.006"><p class="q">3.4 60% of the run time is made 3× faster. Overall speedup (2 decimals)?</p><div class="why"><p>1 / (0.4 + 0.6/3) = 1/0.6 = <strong>1.67</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="3.5" data-answer="12"><p class="q">3.5 L1 hit time 2 cycles, miss rate 10%, memory 100 cycles. Average access time?</p><div class="why"><p>2 + 0.1 × 100 = <strong>12</strong>. You always pay the hit time.</p></div></div>
+
+<div class="quiz numeric" data-id="3.6" data-answer="102"><p class="q">3.6 Write-back, write-allocate. Cache access c = 2, memory access d = 50. A write <strong>misses</strong>, and the victim line is <strong>dirty</strong>. Time?</p><div class="why"><p>Write the dirty victim back (d), fetch the line (d), write it in the cache (c): c + 2d = <strong>102</strong>.</p></div></div>
+
+<div class="quiz" data-id="3.7" data-answer="2"><p class="q">3.7 Course <strong>MSI</strong>: core 1 holds a line in M. Core 2 reads it. Core 1's line becomes…</p><ol class="opts"><li>M</li><li>S</li><li>I</li><li>E</li></ol><div class="why"><p>On the course MSI diagram (slide 3.7), a remote read takes M → <strong>I</strong>. In MESI it's M → S.</p></div></div>
+
+<div class="quiz" data-id="3.8" data-answer="1"><p class="q">3.8 MESI: a core holds a line in E and writes to it.</p><ol class="opts"><li>it broadcasts an invalidate, then goes to M</li><li>it goes to M silently, with no bus traffic</li><li>it goes to S</li><li>it must write back first</li></ol><div class="why"><p>E means no one else has it, so <strong>E → M silently</strong>. That's the whole point of E.</p></div></div>
+</section>
+
+<!-- ========== UNIT 4 ========== -->
+<section data-topic="U4 · file systems" data-review="../quiz4/index.html">
+<h2>Unit 4 · Disks and file systems</h2>
+
+<div class="quiz numeric" data-id="4.1" data-answer="8.03" data-tol="0.006"><p class="q">4.1 10,000 RPM, average seek 5 ms, 200 sectors per track. Average time to read one sector (ms)?</p><div class="why"><p>rotation 6 ms → 5 + 3 + 0.03 = <strong>8.03</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="4.2" data-answer="3"><p class="q">4.2 A fresh process: <code>a = open("x")</code>, <code>b = open("y")</code>, <code>close(a)</code>, <code>c = dup(b)</code>. What is c?</p><div class="why"><p>a = 3, b = 4; closing 3 frees it; dup returns the <strong>lowest free</strong> fd = <strong>3</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="4.3" data-answer="35"><p class="q">4.3 A parent opens a file and reads 10 bytes, then forks. The child reads 20 bytes. Then the parent reads 5 bytes. What is the parent's offset now?</p><div class="why"><p>One open → one shared offset: 10 + 20 + 5 = <strong>35</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="4.4" data-answer="4243456"><p class="q">4.4 4096-byte blocks, 4-byte block pointers, an inode with 12 direct pointers and 1 single-indirect. Maximum file size in bytes?</p><div class="why"><p>(12 + 4096/4) × 4096 = 1036 × 4096 = <strong>4,243,456</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="4.5" data-answer="3"><p class="q">4.5 Same inode, nothing cached. How many disk reads to read the byte at offset 50,000?</p><div class="why"><p>50000/4096 = LBN 12, the first block past the 12 directs, so it's in the single indirect. inode + indirect block + data = <strong>3</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="4.6" data-answer="2"><p class="q">4.6 File f has link count 1. <code>ln f g</code>; <code>ln -s f s</code>; <code>ln g h</code>; <code>rm f</code>. Link count of g's inode?</p><div class="why"><p>1 → 2 → 2 (symlink is a new inode) → 3 → <strong>2</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="4.7" data-answer="4"><p class="q">4.7 A directory d has two subdirectories and one regular file. d's link count?</p><div class="why"><p>2 (name in the parent + its own <code>.</code>) + 1 per subdirectory's <code>..</code> = <strong>4</strong>. Regular files don't count.</p></div></div>
+</section>
+
+<!-- ========== UNIT 5 ========== -->
+<section data-topic="U5 · processes + VM" data-review="../quiz5/index.html">
+<h2>Unit 5 · Processes and virtual memory</h2>
+
+<div class="quiz numeric" data-id="5.1" data-answer="4"><p class="q">5.1 <code>for (i = 0; i &lt; 2; i++) fork(); printf("x\n");</code> How many lines are printed?</p><div class="why"><p>Each fork doubles: 2² = <strong>4</strong> processes, each printing once.</p></div></div>
+
+<div class="quiz numeric text" data-id="5.2" data-answer="57c|0x57c"><p class="q">5.2 16-bit VA, 12-bit PA, <strong>64-byte</strong> pages. The TLB maps VPN 0x6a → PPN 0x15 (R, user). A user process reads VA 0x1abc. PA (3 hex digits)?</p><div class="why"><p>offset 6 bits. 0x1abc = 6844 → VPN 106 = 0x6a, offset 60 = 0x3c. PA = 0x15 × 64 + 60 = 1344 + 60 = 1404 = <strong>0x57c</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="5.3" data-answer="2"><p class="q">5.3 32-bit VA, 4 KB pages, 4-byte PTEs, each page table fits in one page. How many levels?</p><div class="why"><p>VPN = 20 bits; one page holds 1024 PTEs = 10 bits per level → 20/10 = <strong>2</strong>.</p></div></div>
+
+<div class="quiz numeric" data-id="5.4" data-answer="36"><p class="q">5.4 x86-64 VA <code>0x0000123456789abc</code>. L1 index (decimal)?</p><div class="why"><p>L1 = bits 47–39 (the <strong>top</strong>): 0x123456789abc ≫ 39 = <strong>36</strong>. (L4, the bottom one, is 393.)</p></div></div>
+
+<div class="quiz numeric" data-id="5.5" data-answer="1048576"><p class="q">5.5 4-byte PTEs with 8 metadata bits, 4096-byte pages, and the PPN may <strong>not</strong> overlap offset positions. Max physical pages?</p><div class="why"><p>32 − 12 (offset ≥ metadata) = 20 → 2<sup>20</sup> = <strong>1,048,576</strong>.</p></div></div>
+
+<div class="quiz" data-id="5.6" data-answer="2"><p class="q">5.6 After fork, the child writes to a page that is marked read-only for copy-on-write. What happens?</p><ol class="opts"><li>segmentation fault, the child is killed</li><li>the write goes to the parent's page</li><li>page fault; the OS copies the page, makes it writable, resumes the child</li><li>the page is read from swap</li></ol><div class="why"><p>CoW write → <strong>copy and resume</strong> (slide 5.5 fault table).</p></div></div>
+
+<div class="quiz" data-id="5.7" data-answer="0,1"><p class="q">5.7 A process calls <code>execve</code> and it succeeds. What stays the same?</p><ol class="opts"><li>the PID</li><li>open file descriptors</li><li>the code</li><li>the stack contents</li></ol><div class="why"><p>Same process (PID) and fd table; everything in memory is replaced, and execve never returns.</p></div></div>
+
+<p>Clock, 4 slots, hand at slot 2. &nbsp;<code>0:a/1 &nbsp;1:b/0 &nbsp;2:c/1 &nbsp;3:d/1</code>. References: <strong>b</strong>, then <strong>e</strong>.</p>
+<div class="quiz" data-id="5.8" data-answer="2"><p class="q">5.8 Which page does e evict?</p><ol class="opts"><li>a</li><li>b</li><li>c</li><li>d</li></ol><div class="why"><p>b is a hit, so b's use bit becomes 1. e: clear c (2), clear d (3), clear a (0), clear b (1); back at slot 2, c now has 0 → evict <strong>c</strong>.</p></div></div>
+<div class="quiz numeric" data-id="5.9" data-answer="0"><p class="q">5.9 After that, what is slot 3's (d's) use bit?</p><div class="why"><p><strong>0</strong>: the hand cleared it on the way past. (Lesson 1: every slot the hand passes gets cleared.)</p></div></div>
+</section>
+
+<h2>Score by topic</h2>
+<div id="score"></div>
+<p>Click <strong>Copy results</strong> and paste them to me. Lessons 6 onward will go to your two weakest units.</p>
+
+<p class="cite">Conventions from the course slides (2.5 CPI, 3.7 MSI, 4.5 links, 5.4 x86 levels, 5.5 faults) and the PL keys collected in the earlier lessons.</p>
+<nav class="lesson-nav"><a href="0004-units-1-2-inclass-sets.html">← Lesson 4: Units 1–2 in-class sets</a><a href="index.html">Final exam plan →</a></nav>
+</main>
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>
