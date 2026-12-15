@@ -35,6 +35,7 @@
 <p>Average = h × hit + (1 − h) × total miss. Memory speedup = old ÷ new average. Required hit rate: set the average to old ÷ speedup and solve for h.</p>
 <p>Amdahl: speedup = 1 / ((1 − a) + a/k). T<sub>new</sub> = T<sub>old</sub> × ((1 − a) + a/k). Limit: 1 / (1 − a).</p>
 <p>Multi-level miss: add every transfer that must happen, plus one for each dirty eviction on that link, then the final L1 access.</p>
+<p><strong>Two-level AMAT, by the wording (Tutorial 6 key):</strong> "the <em>cost to access</em> something in L2 is t₂" means t₂ is the total: h₁t₁ + (1−h₁)(h₂t₂ + (1−h₂)t_mem). With .99/.99 and 4/12/48 → 4.0836. If it says a <em>penalty</em> or an <em>additional</em> time, add it on top of the L1 time (the Quiz 3 Q9 key did that).</p>
 
 <h2>Replacement: evict the line…</h2>
 <p><strong>Belady:</strong> used farthest in the future. <strong>LRU:</strong> used farthest in the past. <strong>LFU:</strong> smallest count (the count restarts after eviction, per slides 3.3). <strong>MRU:</strong> used most recently. <strong>Hardware:</strong> often random.</p>

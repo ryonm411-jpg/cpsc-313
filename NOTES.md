@@ -139,3 +139,7 @@
 - Built final/0009-mock-final.html: 9 mixed scenarios, 46 parts. Checked in node (scratchpad mock.js): struct 24/0x1040/0x2018, S2 16 instr / 25 cycles, S3 128/1/1024/256, 25.75, 1.82, S6 65802 and (11, 0, 34), S7 PA 5ce byte 9a, 0x8b1 line 12 invalid, VPN 79 fault.
 - S4b uses the COURSE MSI (M → I on a remote read, slide 3.7, Quiz 3 key), not textbook M → S.
 - UNCONFIRMED: S9a (2 bubbles with a split M) is my reasoning; S8b clock clears A's bit (standard).
+
+## 2026-12-15 (later) — Official tutorial solutions T1–T6, T8, T9
+- Saved in TUTORIALS.md (rules digest). These are official keys. New or confirmed: no-forwarding bubbles 3/2/1 by distance (T4); with forwarding, only load-use/ret/mispredict make bubbles; two-level AMAT in T6 treats "cost to access L2" as the total (4.0836), unlike the Quiz 3 Q9 key (additive), so the wording decides (added to the cache cheat sheet); T8 diagram gives 5 OFT / 3 vnodes; open() reads no data block; the symlink path costs 11 reads; the hybrid LBN example 19103 → 17 / 662; stack overflow index −7.
+- Missing: T7, T10+, including the last tutorial ("hardest quiz question from every quiz"). Statements are missing for T3 (stage times) and T9 (disk image, symlink problem).
