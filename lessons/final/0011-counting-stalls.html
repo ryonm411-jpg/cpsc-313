@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counting Stalls Without Guessing</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 11</div>
+  <h1>Counting Stalls Without Guessing</h1>
+  <p class="subtitle">Most of I8–I11 is one skill: count stalls and squashes in a short program, with or without forwarding, under a given branch predictor. Your PrairieLearn scores there were 20%, 16% and 8%. This lesson gives you one method that matches the official Tutorial 4 and 11 keys, then new-number versions of I8–I11, I15 and I17. About 35 minutes. Use scrap paper.</p>
+</header>
+
+<section data-topic="U2 · the method">
+<h2>1 · The D-cycle method</h2>
+<p class="callout"><span class="label">Method</span>Write the instructions in the order they actually <strong>execute</strong> (unroll the loop). Give each one the cycle it sits in Decode, D. Normally D = previous D + 1. Then push it later if it must wait:<br><strong>No forwarding:</strong> D ≥ D(producer) + 4. So a producer 1 back costs 3 stalls, 2 back costs 2, 3 back costs 1.<br><strong>Forwarding:</strong> a valE result costs nothing. A valM result (mrmovq, popq's register) costs 1 if the very next instruction uses it.<br><strong>Mispredicted branch:</strong> the next correct instruction's D = branch D + 3, and 2 instructions are squashed. <strong>Those 2 extra cycles also count as distance for any later dependency.</strong><br>Condition codes never cause stalls. A <code>jmp</code> is never mispredicted.</p>
+<pre><code>Official check (T11 key, an I11-style loop, no forwarding):
+  line 7  rrmovq %rax,%rdi   1 stall   (%rax set 3 back, once)
+  line 9  subq %rbx,%rdi     2 stalls  (%rdi set 2 back) × 5 iterations
+  total 11 stalls, plus 1 mispredict = 2 squashed</code></pre>
+<div class="quiz" data-id="M1" data-answer="2"><p class="q">M1 No forwarding. <code>irmovq $1,%rax · nop · addq %rax,%rbx</code>. Stalls?</p><ol class="opts"><li>0</li><li>1</li><li>2</li><li>3</li></ol><div class="why"><p>The producer is 2 back → 2 stalls.</p></div></div>
+</section>
+
+<section data-topic="U2 · I8–I9 nops & partial forwarding">
+<h2>2 · Nops and partial forwarding (I8, I9)</h2>
+<p>PIPE- (no hazard handling at all). The stack is set up and all registers are initialized.</p>
+<pre><code>0  irmovq $4, %rax
+1  mrmovq 8(%rsp), %rbx
+2  addq   %rcx, %rdx
+3  rrmovq %rbx, %rsi
+4  pushq  %rax</code></pre>
+<div class="quiz numeric" data-id="N1" data-answer="3"><p class="q">N1 The first line that could misbehave?</p><div class="why"><p>Line 3 reads %rbx, which line 1 loads 2 instructions earlier. Line 2 reads %rcx and %rdx, which nobody here writes. Line 4's %rax is 4 back, which is safe.</p></div></div>
+<div class="quiz numeric" data-id="N2" data-answer="2"><p class="q">N2 How many nops fix it?</p><div class="why"><p>Distance 2 → <strong>2</strong> nops (distance 1 would need 3; in I8.1 the pushq right after the mrmovq needed 3).</p></div></div>
+<div class="quiz" data-id="N3" data-answer="2"><p class="q">N3 The only forwarding is <code>W_valE</code> → valA/valB. Two ALU ops, the second reads the first's rB. The fewest instructions between them so there's no stall?</p><ol class="opts"><li>0</li><li>1</li><li>2</li><li>3</li></ol><div class="why"><p>The producer must be in W while the consumer is in D, which is 3 apart → 2 in between. (I9.2 forwarded from M: 2 apart → 1 in between.)</p></div></div>
+</section>
+
+<section data-topic="U2 · I10 forwarding">
+<h2>3 · With forwarding, always-taken (I10)</h2>
+<pre><code>1  irmovq $6, %rax
+2  irmovq $6, %rbx
+3  subq   %rax, %rbx
+4  jne    L1
+5  mrmovq 0(%rdi), %rcx
+6  addq   %rcx, %rdx
+L1:
+7  popq   %rsi
+8  xorq   %rsi, %r8</code></pre>
+<div class="quiz numeric" data-id="F1" data-answer="4"><p class="q">F1 Total stall + squashed cycles?</p><div class="why"><p>6 − 6 = 0 → jne <em>not</em> taken. It was predicted taken → 2 squashed. Line 6 uses the mrmovq right before it → 1. Line 8 uses popq's %rsi → 1. Total <strong>4</strong>. (I10.1 = 2, I10.2 = 3: same idea.)</p></div></div>
+<div class="quiz" data-id="F2" data-answer="1"><p class="q">F2 The answer would be 2 if…</p><ol class="opts"><li>line 5 were a nop</li><li>%rbx held 7 instead</li><li>line 6 used %rdi</li><li>forwarding were turned off</li></ol><div class="why"><p>With %rbx = 7 the difference isn't 0 → jne taken → predicted right, so 0 squashed. That leaves the two load-use stalls = 2. Options 1 and 3 remove one load-use → 3. Turning forwarding off adds stalls.</p></div></div>
+</section>
+
+<section data-topic="U2 · I11 loops">
+<h2>4 · Loops, no forwarding: the predictor matters twice (I11)</h2>
+<pre><code>2   irmovq 4, %rax
+3   irmovq 1, %rcx
+4   irmovq 0, %rbx
+loop:
+7   addq %rax, %rbx
+8   subq %rcx, %rax
+9   jg   loop
+11  rrmovq %rbx, %rdx</code></pre>
+<p>%rax goes 4 → 3 → 2 → 1 → 0, so there are 4 iterations, and jg is taken 3 times.</p>
+<div class="quiz numeric" data-id="L1" data-answer="6"><p class="q">L1 Predictor: <strong>backward not taken, forward taken</strong> (as in I11.1). Squashed cycles?</p><div class="why"><p>jg goes backward → predicted not taken → wrong all 3 times it's taken → 3 × 2 = <strong>6</strong>.</p></div></div>
+<div class="quiz numeric" data-id="L2" data-answer="4"><p class="q">L2 Same predictor. Data stalls?</p><div class="why"><p>1st line 7 reads %rbx from line 4 (1 back) → 3. In later iterations, %rax is 2 back from line 8, but the mispredict just added 2 cycles → no stall. After the loop, line 11 reads %rbx from the last line 7 (3 back) → 1. Total <strong>4</strong>.</p></div></div>
+<div class="quiz numeric" data-id="L3" data-answer="9"><p class="q">L3 Now <strong>always taken</strong>. Data stalls?</p><div class="why"><p>1st line 7: 3. Iterations 2–4: the branch was predicted <em>right</em>, so there's no free gap, and line 7 waits 2 for %rax from line 8 → 3 × 2 = 6. The final fall-through is mispredicted, so line 11 doesn't stall. Total <strong>9</strong>, with only 2 squashed. A better predictor exposed more data stalls.</p></div></div>
+<div class="quiz numeric" data-id="L4" data-answer="31"><p class="q">L4 Always taken: total cycles, with the course's +4 fill? (16 instructions execute: 3 setup + 4 × 3 in the loop + line 11. Ignore halt here.)</p><div class="why"><p>16 + 9 stalls + 2 squashed + 4 = <strong>31</strong>. CPI = 31/16 ≈ 1.94.</p></div></div>
+<div class="quiz numeric" data-id="L5" data-answer="1.3" data-tol="0.002"><p class="q">L5 (I11.3 form) Forwarding, <em>no</em> branch prediction, ignore the fill. 20% branches, 40% of them conditional; 8% of instructions have a load-use hazard; 2% are ret. CPI?</p><div class="why"><p>1 + 0.2·0.4·2 (conditional branches wait 2) + 0.08·1 + 0.02·3 = <strong>1.30</strong>. Unconditional jumps cost nothing, since the target is in the instruction.</p></div></div>
+</section>
+
+<section data-topic="U3 · I15/I17 cache tables">
+<h2>5 · Cache tables and the one-line C (I15, I17)</h2>
+<p class="callout"><span class="label">Rule</span>The tag is everything above the index, so for a 4-bit address with 4 sets: tag = the top 2 bits, set = the bottom 2. A hit moves the LRU mark to the <em>other</em> way. A miss fills the X way, and the mark moves to the other way.<br>Hit test in C: <code>V &amp;&amp; ((A &gt;&gt; (offset bits + index bits)) == T)</code>.</p>
+<p>2-way, 4 sets, 1-byte blocks. Set 10: way 0 tag 01 (X), way 1 tag 11.</p>
+<div class="quiz" data-id="C1" data-answer="0"><p class="q">C1 Access 1110. Set 10 afterwards?</p><ol class="opts"><li>01 X | 11</li><li>11 X | 11</li><li>01 | 11 X</li><li>11 | 01 X</li></ol><div class="why"><p>Set 10, tag 11 → hit in way 1. Way 1 is now the most recently used, so the X stays on way 0: <strong>01 X | 11</strong>.</p></div></div>
+<div class="quiz" data-id="C1b" data-answer="3"><p class="q">C1b Then access 0010 (from that state). Set 10?</p><ol class="opts"><li>01 X | 11</li><li>00 X | 11</li><li>01 | 00 X</li><li>00 | 11 X</li></ol><div class="why"><p>Tag 00 → miss. Fill the X way (way 0) with 00, then move the X to way 1: <strong>00 | 11 X</strong>.</p></div></div>
+<div class="quiz" data-id="C2" data-answer="0"><p class="q">C2 1 KB direct-mapped cache, 32-byte lines. Which expression tests for a hit?</p><ol class="opts"><li><code>V &amp;&amp; ((A &gt;&gt; 10) == T)</code></li><li><code>V &amp;&amp; ((A &gt;&gt; 5) == T)</code></li><li><code>V || ((A &gt;&gt; 10) == T)</code></li><li><code>(A &gt;&gt; 10) == T</code></li></ol><div class="why"><p>5 offset bits + 32 sets (5 index bits) = shift 10. You need V <em>and</em> a tag match.</p></div></div>
+<p>I17.3's cache (4 lines, 2-byte blocks, 8-bit addresses): line 00 is valid and dirty, tag 1 1010 · line 10 is valid and clean, tag 1 0110 · line 11 is valid, tag 0 0000, bytes 0x14 0x45.</p>
+<div class="quiz" data-id="C3" data-answer="1"><p class="q">C3 Load from 0x05?</p><ol class="opts"><li>writeback</li><li>replace</li><li>0x14</li><li>0x45</li></ol><div class="why"><p>0000 0101: offset 1, index 10, tag 00000 ≠ 10110 → miss. The line is clean → <strong>replace</strong>.</p></div></div>
+<div class="quiz" data-id="C4" data-answer="0"><p class="q">C4 Load from 0x01?</p><ol class="opts"><li>writeback</li><li>replace</li><li>0x14</li><li>0x45</li></ol><div class="why"><p>Index 00, tag 0 ≠ 11010 → miss. The line is dirty → <strong>writeback</strong> first.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Ask about any count that doesn't match yours: draw the D column and we'll compare it line by line. Several of the pasted sets didn't come through (I8.2+, I9.1/3, I10.3+, I13.2/4, I15.1–2, I17.2/4), so paste those again if you want them covered. Answers to the original I8–I17 are in <code>learn/INCLASS-UNITS-2-3.md</code>.</p>
+<p class="muted">Read: <a href="https://csapp.cs.cmu.edu/">CS:APP §4.5.5–4.5.8</a> (data hazards, stalling and forwarding, the load/use hazard, misprediction). Cheat sheet: <a href="../../reference/0001-pipeline-hazards-cheatsheet.html">pipeline hazards</a>. <a href="0010-tutorials-10-11.html">← Lesson 10</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>
