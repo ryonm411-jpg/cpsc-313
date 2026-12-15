@@ -132,3 +132,10 @@
 - UNCONFIRMED: L2.6 options, L3-Ind.7 rA/rB for ret, L4.7/4.8 dropdown wording, L6.14/6.15 (cache.h mask form).
 - Built final/0008-the-labs-replayed.html (43 Qs, 6 units, drills: alignment, replacement policy, max file size, VPN/offset). Checked: 14940, 1388, D1 3 hits (8b0 evicted by 2b4), 8.48, 190, 1.43, 3a7f80, E1 43, E2 22, E6 (9, 382), F2 2eb4e, F4 0x58, F6 (1, 3).
 - Still missing: see the bottom of LABS-L1-L10.md (P1–P7, P11–P22, I8.2+, I9.2, I14–I16, I18–I21, I23, slide 5.6, Quiz 1 recall, Quiz 5 per-question results, R1, R3.1, lab code for L1.10/L3/L4.9/L7).
+
+## 2026-12-15 (later) — Final format info (Piazza + r/UBC) and the mock final
+- Piazza (instructor): no C-programming questions, but you may read C or write a line or two. Quiz 0 C material is fair game. The crowd-sourced sheet AND a base-conversion calculator are provided. Quiz 5 emphasis/retake policy "not yet determined". Number of questions: irrelevant (multi-part); good students finish with time to spare.
+- r/UBC (past years): the final mixes several concepts per question, "think like computer architects", harder than the quizzes, averages in the 50s. A final tutorial covered "the hardest quiz question from every quiz": ask the student for it.
+- Built final/0009-mock-final.html: 9 mixed scenarios, 49 parts. Checked in node (scratchpad mock.js): struct 24/0x1040/0x2018, S2 16 instr / 25 cycles, S3 128/1/1024/256, 25.75, 1.82, S6 65802 and (11, 0, 34), S7 PA 5ce byte 9a, 0x8b1 line 12 invalid, VPN 79 fault.
+- S4b uses the COURSE MSI (M → I on a remote read, slide 3.7, Quiz 3 key), not textbook M → S.
+- UNCONFIRMED: S9a (2 bubbles with a split M) is my reasoning; S8b clock clears A's bit (standard).

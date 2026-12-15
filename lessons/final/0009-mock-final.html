@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock Final</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 9</div>
+  <h1>Mock Final</h1>
+  <p class="subtitle">Nine scenarios. Each one mixes two or three units, the way the instructor said the final will ("similar to the quizzes, but mixing multiple concepts into one question"). There are no C-writing questions, as on the real exam, but you'll read C and pick the right line or two. <strong>Rules:</strong> set a timer for 130 minutes. Use only the course reference sheets, the crowd-sourced sheet (with the <a href="../../reference/0006-crowd-sheet-errata.html">errata</a> in mind) and a base-conversion calculator, which the exam provides. Don't open the explanations until you've answered the whole scenario. Good students are expected to finish with time to spare, so aim for about 100 minutes.</p>
+</header>
+
+<section data-topic="S1 · C + data (Q0, U1)">
+<h2>S1 · Reading C: structs and pointers</h2>
+<pre><code>struct rec {
+    char    tag;
+    int64_t val;
+    short   n;
+    char    name[3];
+};
+struct rec r[4];          /* r is at 0x1000 */
+int64_t *p = (int64_t *) 0x2000;
+char    *q = (char *)    0x2000;</code></pre>
+<div class="quiz numeric" data-id="S1a" data-answer="24"><p class="q">S1a <code>sizeof(struct rec)</code> on x86-64?</p><div class="why"><p>tag 0, padding to 8, val 8–15, n 16–17, name 18–20 → 21. Round up to the alignment of the largest field (8) → <strong>24</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="S1b" data-answer="1040"><p class="q">S1b <code>&amp;r[2].n</code>?</p><div class="why"><p>0x1000 + 2·24 + 16 = 0x1000 + 0x30 + 0x10 = <strong>0x1040</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="S1c" data-answer="2018"><p class="q">S1c <code>p + 3</code>?</p><div class="why"><p>Pointer arithmetic scales by the size of what it points to: 0x2000 + 3·8 = <strong>0x2018</strong>. (<code>q + 3</code> would be 0x2003.)</p></div></div>
+<div class="quiz" data-id="S1d" data-answer="2"><p class="q">S1d Which C expression gives the set index of address <code>a</code> for a cache with 64-byte lines and 32 sets?</p><ol class="opts"><li><code>(a &amp; 0x3f) &gt;&gt; 5</code></li><li><code>(a &gt;&gt; 5) &amp; 0x3f</code></li><li><code>(a &gt;&gt; 6) &amp; 0x1f</code></li><li><code>(a &gt;&gt; 6) % 0x3f</code></li></ol><div class="why"><p>Shift away the 6 offset bits, then keep 5 bits (32 sets): <code>(a &gt;&gt; 6) &amp; 0x1f</code>. This is the "write a line of C" kind of question.</p></div></div>
+<div class="quiz" data-id="S1e" data-answer="1"><p class="q">S1e The struct is reordered as <code>val, n, name, tag</code>. New size?</p><ol class="opts"><li>14</li><li>16</li><li>21</li><li>24</li></ol><div class="why"><p>val 0–7, n 8–9, name 10–12, tag 13 → 14, rounded up to a multiple of 8 → <strong>16</strong>. Largest fields first saves space.</p></div></div>
+</section>
+
+<section data-topic="S2 · y86 + pipeline (U1, U2)">
+<h2>S2 · A loop, from bytes to CPI</h2>
+<pre><code>0x000  irmovq $3, %rcx
+0x00a  irmovq $1, %rdx
+0x014  xorq   %rax, %rax
+       loop:
+0x016  mrmovq 0(%rdi), %r8
+0x020  addq   %r8, %rax
+0x022  subq   %rdx, %rcx
+0x024  jne    loop
+0x02d  halt</code></pre>
+<p>Use the PIPE with forwarding and an always-taken branch predictor. Course conventions apply: a load-use costs 1 bubble, a mispredict costs 2, and the fill adds +4.</p>
+<div class="quiz numeric text" data-id="S2a" data-answer="741600000000000000"><p class="q">S2a Encode <code>jne loop</code> (9 bytes, no spaces).</p><div class="why"><p>jne = 74, then the destination 0x16, little-endian, 8 bytes: <strong>74 16 00 00 00 00 00 00 00</strong>.</p></div></div>
+<div class="quiz numeric" data-id="S2b" data-answer="16"><p class="q">S2b How many instructions execute (halt included)?</p><div class="why"><p>3 before the loop + 3 iterations × 4 + halt = <strong>16</strong>.</p></div></div>
+<div class="quiz numeric" data-id="S2c" data-answer="25"><p class="q">S2c Total cycles?</p><div class="why"><p>Load-use: 1 bubble per iteration = 3. jne is taken twice (predicted right) and falls through once (mispredict = 2). 16 + 3 + 2 + 4 = <strong>25</strong>.</p></div></div>
+<div class="quiz" data-id="S2d" data-answer="3"><p class="q">S2d When addq is in Decode (after its bubble), where does it get %r8?</p><ol class="opts"><li>e_valE</li><li>M_valE</li><li>W_valE</li><li>m_valM</li></ol><div class="why"><p>The load is in M, and its value is coming out of memory → m_valM.</p></div></div>
+<div class="quiz" data-id="S2e" data-answer="2"><p class="q">S2e To hide the load-use bubble, someone moves <code>subq %rdx, %rcx</code> up between the mrmovq and the addq. Result?</p><ol class="opts"><li>Correct, and saves 3 cycles</li><li>Correct, and saves 1 cycle</li><li>Wrong: addq now sets jne's CCs</li><li>Wrong: subq needs a forwarded %r8</li></ol><div class="why"><p>jne tests the CCs of the <em>last</em> OPq. After the move that's addq (sum ≠ 0), so the loop no longer counts down. Think about the CCs as well as the data. Only an instruction that doesn't set CCs (an irmovq, a pointer move) could safely fill that slot.</p></div></div>
+<div class="quiz" data-id="S2f" data-answer="0"><p class="q">S2f Switch to "backward taken, forward not taken". Total cycles?</p><ol class="opts"><li>Same: jne goes backward</li><li>2 fewer: no mispredicts</li><li>2 more: one extra mispredict</li><li>4 more: two extra mispredicts</li></ol><div class="why"><p>jne loop is a backward branch, so it's predicted taken, exactly like always-taken. Same 25.</p></div></div>
+</section>
+
+<section data-topic="S3 · C loop + caches + Amdahl (U3)">
+<h2>S3 · Summing arrays through a cache</h2>
+<pre><code>long a[512];  /* at 0x10000 */      long b[512];  /* at 0x11000 */
+for (i = 0; i &lt; 512; i++)  sum += a[i];          /* loop A */
+for (i = 0; i &lt; 512; i += 4) sum += a[i];        /* loop B */
+for (i = 0; i &lt; 512; i++)  sum += a[i] + b[i];   /* loop C */</code></pre>
+<p>Cache: 1 KB, direct-mapped, 32-byte lines, empty before each loop. A <code>long</code> is 8 bytes.</p>
+<div class="quiz numeric" data-id="S3a" data-answer="128"><p class="q">S3a Misses in loop A?</p><div class="why"><p>4096 bytes ÷ 32 = <strong>128</strong> lines, one miss each (4 longs per line → miss rate 1/4).</p></div></div>
+<div class="quiz numeric" data-id="S3b" data-answer="1"><p class="q">S3b Miss rate of loop B (as a fraction, e.g. 0.5)?</p><div class="why"><p>A stride of 4 longs = 32 bytes = one line per access → every access misses: <strong>1</strong>. Same 128 misses, but only 128 accesses.</p></div></div>
+<div class="quiz numeric" data-id="S3c" data-answer="1024"><p class="q">S3c Misses in loop C?</p><div class="why"><p>b − a = 0x1000 = 4096, a multiple of the 1 KB cache size, so a[i] and b[i] map to the same set and keep evicting each other. All 1024 accesses miss.</p></div></div>
+<div class="quiz numeric" data-id="S3d" data-answer="256"><p class="q">S3d Loop C again with a 1 KB <strong>2-way</strong> LRU cache (same line size)?</p><div class="why"><p>a's line and b's line now share a set in two ways. Each line misses once: 128 + 128 = <strong>256</strong>.</p></div></div>
+<div class="quiz numeric" data-id="S3e" data-answer="25.75" data-tol="0.01"><p class="q">S3e Loop A: hit 1 ns, miss 100 ns. Average access time?</p><div class="why"><p>0.75 · 1 + 0.25 · 100 = <strong>25.75</strong>.</p></div></div>
+<div class="quiz numeric" data-id="S3f" data-answer="1.82" data-tol="0.01"><p class="q">S3f A program spends 60% of its time in memory. Memory becomes 4× faster. Speedup (2 decimals)?</p><div class="why"><p>1 ÷ (0.4 + 0.6/4) = 1 ÷ 0.55 = <strong>1.82</strong>.</p></div></div>
+</section>
+
+<section data-topic="S4 · coherence + write policy (U3)">
+<h2>S4 · Two cores, one variable</h2>
+<p>Two cores with private write-back caches share X. The events happen in order.</p>
+<div class="quiz" data-id="S4a" data-answer="1"><p class="q">S4a <strong>MSI</strong>: C0 reads X, C1 reads X, C0 writes X. States (C0, C1)?</p><ol class="opts"><li>(M, S)</li><li>(M, I)</li><li>(S, I)</li><li>(E, I)</li></ol><div class="why"><p>Both go to S. C0's write broadcasts an invalidate → C0 = M, C1 = I.</p></div></div>
+<div class="quiz" data-id="S4b" data-answer="2"><p class="q">S4b Then C1 reads X. States (C0, C1), using the <strong>course</strong> MSI diagram?</p><ol class="opts"><li>(S, S)</li><li>(M, S)</li><li>(I, S)</li><li>(I, M)</li></ol><div class="why"><p>In the course's MSI diagram (slide 3.7), M goes to <strong>I</strong> on a remote read: C0 writes the line back and invalidates it. C1 loads it in S. (Textbook MSI and the course's MESI go M → S. Your Quiz 3 key followed the course diagram: M → I.)</p></div></div>
+<div class="quiz" data-id="S4c" data-answer="2"><p class="q">S4c <strong>MESI</strong>, fresh start: C0 reads X (no one else has it), then C0 writes X. Bus messages for the write?</p><ol class="opts"><li>One invalidate broadcast</li><li>A read-exclusive request</li><li>None: E goes to M</li><li>A write back to memory</li></ol><div class="why"><p>E means C0 is the only holder, so the write is silent: E → M. That's the whole point of the E state.</p></div></div>
+<div class="quiz numeric" data-id="S4d" data-answer="2"><p class="q">S4d Write-back, write-allocate cache. A write misses and the victim line is dirty. How many memory transfers (line-sized) happen?</p><div class="why"><p>Write the dirty victim back (1), then fetch the new line to allocate it (1) = <strong>2</strong>. A clean victim → 1.</p></div></div>
+</section>
+
+<section data-topic="S5 · fork + fds + stdio (U4, U5)">
+<h2>S5 · fork, offsets and buffers</h2>
+<pre><code>/* file f holds "abcdefghij"; fds 0–2 are open */
+int fd = open("f", O_RDONLY);
+char c;
+read(fd, &amp;c, 1);
+if (fork() == 0) { read(fd, &amp;c, 1); printf("%c", c); exit(0); }
+wait(NULL);
+read(fd, &amp;c, 1); printf("%c\n", c);</code></pre>
+<div class="quiz numeric" data-id="S5a" data-answer="3"><p class="q">S5a Value of <code>fd</code>?</p><div class="why"><p>The lowest free descriptor: 0–2 are taken → <strong>3</strong>.</p></div></div>
+<div class="quiz" data-id="S5b" data-answer="1"><p class="q">S5b Output?</p><ol class="opts"><li>bb</li><li>bc</li><li>ab</li><li>cc</li></ol><div class="why"><p>fork copies the fd table, but both entries point at the <strong>same open-file entry</strong>, so they share one offset. The parent read 'a', the child reads 'b' (offset 2), and after wait the parent reads 'c'. (Your most repeated miss: the offset is shared after fork.)</p></div></div>
+<div class="quiz" data-id="S5c" data-answer="3"><p class="q">S5c If the child had done <code>open("f", O_RDONLY)</code> itself and read from the new fd, what would it print?</p><ol class="opts"><li>b, the offset is shared</li><li>c, after the parent's read</li><li>nothing, the file is busy</li><li>a, a new offset at 0</li></ol><div class="why"><p>A separate open() makes a separate open-file entry with its own offset 0.</p></div></div>
+<div class="quiz" data-id="S5d" data-answer="2"><p class="q">S5d <code>printf("hi"); fork(); printf("\n");</code> with stdout going to a file. Output?</p><ol class="opts"><li>hi\n\n</li><li>hi\n</li><li>hi\nhi\n</li><li>\nhi\n</li></ol><div class="why"><p>"hi" is still sitting in the stdio buffer in user memory. fork copies the buffer, so both processes flush "hi" + "\n". (A write() system call would appear once.)</p></div></div>
+<div class="quiz numeric" data-id="S5e" data-answer="3"><p class="q">S5e <code>for (i = 0; i &lt; 2; i++) if (fork() == 0) printf("x\n");</code> How many x lines?</p><div class="why"><p>i = 0: P → C1 (prints). i = 1: P → C2 (prints), and C1 also forks C3 (prints). <strong>3</strong> x lines, 4 processes.</p></div></div>
+<div class="quiz" data-id="S5f" data-answer="0"><p class="q">S5f <code>execlp("ls", "ls", NULL); printf("done\n");</code> when ls exists. Is "done" printed?</p><ol class="opts"><li>No: exec replaces the program</li><li>Yes: after ls finishes running</li><li>Yes: before ls starts running</li><li>Only if the code checks exec's return</li></ol><div class="why"><p>A successful exec never returns. The code after it only runs if exec fails.</p></div></div>
+</section>
+
+<section data-topic="S6 · file index + disk reads (U4)">
+<h2>S6 · One inode, three questions</h2>
+<p>1024-byte blocks, 4-byte block pointers. The inode has 10 direct pointers, 1 single indirect and 1 double indirect, in that order.</p>
+<div class="quiz numeric" data-id="S6a" data-answer="65802"><p class="q">S6a Maximum file size in KB?</p><div class="why"><p>p = 256. (10 + 256 + 256²) × 1 KB = <strong>65,802 KB</strong>.</p></div></div>
+<div class="quiz" data-id="S6b" data-answer="0"><p class="q">S6b LBN 300: (metadata index, index in the double-indirect block, index in the indirect block)?</p><ol class="opts"><li>(11, 0, 34)</li><li>(11, 1, 34)</li><li>(10, 0, 290)</li><li>(11, 0, 44)</li></ol><div class="why"><p>300 − 10 directs = 290. 290 − 256 (single) = 34 → in the double: metadata slot 11 (directs 0–9, single 10). 34 ÷ 256 = 0 r 34 → (11, 0, 34).</p></div></div>
+<div class="quiz numeric" data-id="S6c" data-answer="4"><p class="q">S6c Nothing is cached. Disk reads to get the byte at offset 300 × 1024 + 5?</p><div class="why"><p>inode + double + indirect + data = <strong>4</strong>.</p></div></div>
+<div class="quiz numeric" data-id="S6d" data-answer="4"><p class="q">S6d A directory holds 2 subdirectories and 5 files. Its link count?</p><div class="why"><p>2 (its name + its own .) + 2 (each subdirectory's ..) = <strong>4</strong>. Files don't count.</p></div></div>
+</section>
+
+<section data-topic="S7 · TLB + page table + cache (U3, U5)">
+<h2>S7 · One load, end to end</h2>
+<p>14-bit VA, 12-bit PA, 64-byte pages. TLB: 16 entries, 4-way set associative. L1: direct-mapped, 16 lines, 4-byte lines. Only the relevant rows are shown.</p>
+<pre><code>TLB  set 0: (tag 0c, PPN 2a, valid 0)  (tag 05, PPN 11, valid 1)
+     set 1: (tag 0e, PPN 3b, valid 1)  (tag 1f, PPN 08, valid 1)
+     set 2: (tag 0b, PPN 17, valid 1)  (tag 03, PPN 2d, valid 0)
+Page table: VPN 30 → PPN 22, valid 1 · VPN 79 → valid 0
+Cache line 3:  valid 1, tag 17, bytes 4e 0c 9a 71
+Cache line 12: valid 0, tag 22, bytes 11 c5 08 f3</code></pre>
+<div class="quiz numeric text" data-id="S7a" data-answer="2e"><p class="q">S7a VA 0x0b8e: VPN?</p><div class="why"><p>Offset = 6 bits (64-byte pages). 0x0b8e ≫ 6 = <strong>0x2e</strong>, offset 0x0e.</p></div></div>
+<div class="quiz" data-id="S7b" data-answer="2"><p class="q">S7b TLB set index and tag for VPN 0x2e?</p><ol class="opts"><li>set 0, tag 0x2e</li><li>set 2, tag 0x2e</li><li>set 2, tag 0x0b</li><li>set 3, tag 0x0b</li></ol><div class="why"><p>4 sets → 2 index bits = the VPN's low 2 bits: 0x2e &amp; 3 = 2. Tag = VPN ≫ 2 = 0x0b. Set 2 has (0b, 17, valid) → TLB hit.</p></div></div>
+<div class="quiz numeric text" data-id="S7c" data-answer="5ce"><p class="q">S7c Physical address?</p><div class="why"><p>0x17 ≪ 6 | 0x0e = 0x5c0 | 0x0e = <strong>0x5ce</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="S7d" data-answer="9a"><p class="q">S7d Byte returned (hex), or −1 on a cache miss?</p><div class="why"><p>CO = 0x5ce &amp; 3 = 2. CI = (0x5ce ≫ 2) &amp; 15 = 3. CT = 0x5ce ≫ 6 = 0x17. Line 3 is valid with tag 17 → hit, byte 2 = <strong>0x9a</strong>.</p></div></div>
+<div class="quiz" data-id="S7e" data-answer="1"><p class="q">S7e VA 0x0c31?</p><ol class="opts"><li>TLB hit, cache hit</li><li>TLB miss, cache miss</li><li>TLB miss, page fault</li><li>TLB miss, cache hit</li></ol><div class="why"><p>VPN 0x30 → set 0, tag 0x0c: present but <strong>valid 0</strong> → TLB miss. The page table gives PPN 0x22 → PA 0x8b1 → CI 12, CT 0x22: the tag matches but the line is <strong>invalid</strong> → miss. Check valid bits twice.</p></div></div>
+<div class="quiz" data-id="S7f" data-answer="3"><p class="q">S7f VA 0x1e45?</p><ol class="opts"><li>TLB hit, PPN 08</li><li>TLB miss, PPN 08</li><li>TLB hit, then a fault</li><li>TLB miss, then a fault</li></ol><div class="why"><p>VPN 0x79 → set 1, tag 0x1e. Set 1 holds 0e and 1f, so it's a miss (1f ≠ 1e). The PTE is invalid → page fault, and the kernel takes over.</p></div></div>
+<div class="quiz numeric" data-id="S7g" data-answer="256"><p class="q">S7g How many PTEs does a flat page table for this VA space need?</p><div class="why"><p>14 − 6 = 8 VPN bits → 2⁸ = <strong>256</strong>.</p></div></div>
+</section>
+
+<section data-topic="S8 · kernel, traps, clock (U5)">
+<h2>S8 · What the OS does</h2>
+<div class="quiz" data-id="S8a" data-answer="0,2"><p class="q">S8a Which of these enter the kernel? (pick all)</p><ol class="opts"><li>a read() call</li><li>a TLB hit</li><li>a page fault</li><li>an addq</li></ol><div class="why"><p>System calls trap on purpose, and faults trap by accident. A TLB hit and ALU work stay in the hardware, in user mode.</p></div></div>
+<div class="quiz" data-id="S8b" data-answer="1"><p class="q">S8b Clock, 4 frames with use bits A 1, B 0, C 1, D 1, hand on A. A page fault happens. Victim?</p><ol class="opts"><li>A</li><li>B</li><li>C</li><li>D</li></ol><div class="why"><p>A has use 1 → clear it to 0 and move on. B has use 0 → evict B. A's bit stays 0. Clearing bits as the hand passes them is the step you missed in Lesson 1.</p></div></div>
+<div class="quiz" data-id="S8c" data-answer="2"><p class="q">S8c After fork with copy-on-write, the child writes to a page. What happens?</p><ol class="opts"><li>The write goes to the shared frame</li><li>The parent's page is marked invalid</li><li>A fault, then the kernel copies the frame</li><li>The child is killed for writing</li></ol><div class="why"><p>Both PTEs were made read-only. The write faults, the kernel copies the frame, points the child's PTE at the copy (now writable) and retries the write.</p></div></div>
+<div class="quiz" data-id="S8d" data-answer="0"><p class="q">S8d Why can't a user program just execute the instruction that loads the page-table base register?</p><ol class="opts"><li>It's privileged: user mode traps</li><li>The register is read-only always</li><li>It needs the TLB to be flushed</li><li>The register lives in main memory</li></ol><div class="why"><p>Supervisor mode protects the instructions that change protection. Otherwise any process could map anything.</p></div></div>
+</section>
+
+<section data-topic="S9 · think like an architect (U2)">
+<h2>S9 · Redesign the pipeline</h2>
+<p>The designers split Memory into two stages: F D E M1 M2 W. A load's value is ready at the end of M2. Forwarding is still complete, branches still resolve in E, and the predictor is still always-taken.</p>
+<div class="quiz numeric" data-id="S9a" data-answer="2"><p class="q">S9a Bubbles for a load immediately followed by an instruction that uses its result?</p><div class="why"><p>The consumer must wait in D until the load is in M2 (its value comes out at the end of M2). Load in M2 ⇒ consumer in D means 3 stages apart. Normally it's 1 apart, so <strong>2</strong> bubbles (it was 1 with a single M).</p></div></div>
+<div class="quiz numeric" data-id="S9b" data-answer="2"><p class="q">S9b Mispredict penalty (cycles)?</p><div class="why"><p>Branches still resolve in E, so the same 2 wrong-path instructions (in F and D) are squashed: <strong>2</strong>.</p></div></div>
+<div class="quiz" data-id="S9c" data-answer="1"><p class="q">S9c The old M was the slowest stage (300 ps). The others are 150 ps, M1 = M2 = 150 ps, the register delay is 20 ps. New throughput vs. old?</p><ol class="opts"><li>Lower: one more register</li><li>About 1.9× higher</li><li>Exactly 2× higher</li><li>Unchanged: same total work</li></ol><div class="why"><p>The clock is set by the slowest stage plus the register: 300 + 20 = 320 → 150 + 20 = 170 ps. 320 ÷ 170 ≈ 1.88×, not 2×, because the register delay doesn't shrink. Latency happens to drop here (5 × 320 = 1600 → 6 × 170 = 1020), because every old stage was padded out to 300 ps.</p></div></div>
+<div class="quiz" data-id="S9d" data-answer="2"><p class="q">S9d Can a program finish faster on SEQ than on this new pipeline?</p><ol class="opts"><li>Never: pipelining always wins</li><li>Only if it has no hazards</li><li>Yes: with enough stalls</li><li>Only for single-instruction runs</li></ol><div class="why"><p>Every stall costs a whole cycle. A program made of back-to-back load-use pairs and mispredicts can lose to SEQ's single long cycle. (Piazza on L4.7: think about the steady state, ignoring the fill.)</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Paste your score per scenario and the IDs you missed. Tomorrow (Dec 17) I'll build one short fix-up lesson on exactly those, and nothing new. Ask me about any explanation that doesn't click. If you can get the slides or recording from the last tutorial ("the hardest quiz question from every quiz", according to a TA on r/UBC), paste them: that's the closest thing we have to the final's style.</p>
+<p class="muted">Before the exam, read the <a href="../../reference/0006-crowd-sheet-errata.html">crowd-sheet errata</a>, then the <a href="../../reference/0005-vm-cheatsheet.html">VM</a> and <a href="../../reference/0003-cache-cheatsheet.html">cache</a> cheat sheets. The best single outside source for S7 is <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">OSTEP ch. 19</a>. <a href="0008-the-labs-replayed.html">← Lesson 8</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>

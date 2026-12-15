@@ -17,6 +17,6 @@ Every course learning outcome, at quiz speed:
 - Processes and VM: fork/exec/wait/pipe, traps, TLB translation, page-table levels, PTE contents, faults, and clock / two-handed clock (Unit 5).
 
 ## Constraints
-- Exam references (QI6.1): y86 reference and calling conventions; SEQ and PIPE diagrams; cache-parameter summary; Amdahl; MSI and MESI diagrams; man pages for open, close, read, write, lseek, dup, fork, execve, pipe, **mmap**, **wait**; and a crowd-sourced sheet. Calculator: the CBTF machine's.
+- Exam references (QI6.1): y86 reference and calling conventions; SEQ and PIPE diagrams; cache-parameter summary; Amdahl; MSI and MESI diagrams; man pages for open, close, read, write, lseek, dup, fork, execve, pipe, **mmap**, **wait**; and a crowd-sourced sheet. Calculator: a base-conversion calculator is provided (Piazza, confirmed). The crowd-sourced sheet is provided too. No C-programming questions, but you may read C or write a line or two; Quiz 0 C material is fair game. The final mixes several concepts in one question and needs more thinking than the quizzes (instructor via r/UBC; Piazza).
 - 1 KB = 1024 B.
 - Course slides override outside sources. Slide 5.6 ("Two-handed clocks and wrapup") and the P28 clock video are not in the workspace, so the clock convention is UNCONFIRMED (see assets/clock.js).
