@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Systems and the Pipeline Formulas</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 7</div>
+  <h1>File Systems and the Pipeline Formulas</h1>
+  <p class="subtitle">This covers the Lesson 5 misses in Unit 4 (4.4–4.7) and the three formula questions in Unit 2 (2.5–2.7). Every one of them was a formula with a step or a term missing, so each section gives you the full formula and a sanity check that would have caught the slip. About 40 minutes. Start with the warm-up: it's yesterday's material, from memory.</p>
+</header>
+
+<section data-topic="Warm-up · L6 recall">
+<h2>0 · Warm-up from Lesson 6 (no peeking)</h2>
+<div class="quiz numeric text" data-id="W1" data-answer="7ff8"><p class="q">W1 <code>%rsp</code> = 0x8000 just before <code>call g</code>, which sits at 0x1a0. At what address is the return address stored?</p><div class="why"><p>Where = %rsp − 8 = <strong>0x7ff8</strong>. (What would be 0x1a9.)</p></div></div>
+<div class="quiz numeric" data-id="W2" data-answer="-32"><p class="q">W2 The 8-bit value 0xE0, as signed decimal?</p><div class="why"><p>224 − 256 = <strong>−32</strong>.</p></div></div>
+<div class="quiz numeric" data-id="W3" data-answer="20"><p class="q">W3 Fully associative LRU, 3 lines. 4 blocks are read in order, 5 times. Misses?</p><div class="why"><p>4 &gt; 3 → every access misses: 4 × 5 = <strong>20</strong>.</p></div></div>
+</section>
+
+<section data-topic="U4 · file systems">
+<h2>1 · Maximum file size (4.4)</h2>
+<p class="callout"><span class="label">Rule: four steps</span><strong>1.</strong> Pointers per block: p = block size ÷ pointer size.<br><strong>2.</strong> Data blocks = directs + p (single) + p² (double) + p³ (triple). Include only the pointers the inode has.<br><strong>3.</strong> <strong>× block size</strong>. This turns blocks into bytes.<br><strong>4.</strong> Convert to the unit asked for (bytes, KB = ÷ 1024).<br>Sanity check: the file must be bigger than its directs alone, so 12 × 4096 = 49,152 bytes already. Your 8,288 is smaller than that, so a step was missing.</p>
+<pre><code>4.4 again: 4096-byte blocks, 4-byte pointers, 12 direct + 1 single
+  p = 4096 / 4 = 1024
+  blocks = 12 + 1024 = 1036
+  bytes  = 1036 × 4096 = 4,243,456</code></pre>
+<p>Source: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf">OSTEP ch. 40, "The Multi-Level Index"</a> works the same calculation (12 direct + one indirect, 4 KB blocks, 4-byte pointers: (12 + 1024) × 4 KB = 4144 KB).</p>
+<div class="quiz numeric" data-id="M1" data-answer="272384"><p class="q">M1 1024-byte blocks, 4-byte pointers, 10 direct + 1 single indirect. Maximum file size in <strong>bytes</strong>?</p><div class="why"><p>p = 256. (10 + 256) × 1024 = <strong>272,384</strong>.</p></div></div>
+<div class="quiz numeric" data-id="M2" data-answer="525336"><p class="q">M2 2048-byte blocks, 4-byte pointers, 12 direct + 1 single + 1 double. Maximum file size in <strong>KB</strong>?</p><div class="why"><p>p = 512. 12 + 512 + 512² = 262,668 blocks × 2 KB = <strong>525,336 KB</strong>.</p></div></div>
+<p><strong>Drill.</strong> Maximum size in KB, all four index types.</p>
+<div id="d-max"></div>
+
+<h2>2 · Disk reads to reach a byte (4.5)</h2>
+<p class="callout"><span class="label">Rule</span><strong>1.</strong> Logical block = byte offset ÷ block size (drop the remainder).<br><strong>2.</strong> Which region holds it? Directs: blocks 0 … d−1. Single: d … d+p−1. Double: up to d+p+p²−1.<br><strong>3.</strong> Reads = the inode + one per index block on the way + the data block: direct = <strong>2</strong>, single = <strong>3</strong>, double = <strong>4</strong>, triple = <strong>5</strong>.</p>
+<pre><code>4.5 again: 50,000 ÷ 4096 = 12.2 → logical block 12
+  directs are 0–11, so block 12 is the FIRST one under the single indirect
+  inode + indirect block + data = 3   (you said 4: that would be a double indirect)</code></pre>
+<div class="quiz numeric" data-id="D1" data-answer="2"><p class="q">D1 4096-byte blocks, 12 direct + 1 single, nothing cached. Disk reads to read the byte at offset 40,000?</p><div class="why"><p>40,000 ÷ 4096 = 9.8 → block 9, a direct: inode + data = <strong>2</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D2" data-answer="3"><p class="q">D2 Same inode. The byte at offset 49,152?</p><div class="why"><p>49,152 = 12 × 4096 exactly → block 12, the first indirect one: <strong>3</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D3" data-answer="4"><p class="q">D3 1024-byte blocks, 4-byte pointers, 12 direct + 1 single + 1 double. The byte at offset 300,000?</p><div class="why"><p>p = 256. 300,000 ÷ 1024 = 292.97 → block 292. The single covers 12–267, so 292 is under the double: inode + double + indirect + data = <strong>4</strong>.</p></div></div>
+<p><strong>Drill.</strong> I/O counts (extent, multi-level, hybrid).</p>
+<div id="d-ios"></div>
+
+<h2>3 · Link counts: count the names (4.6, 4.7)</h2>
+<p class="callout"><span class="label">Rule</span>Link count = the number of directory entries (names) pointing at the inode.<br><code>ln a b</code> +1 · <code>rm a</code> −1 (removes that one name) · <code>ln -s a s</code> +0 (a symlink is a <em>new</em> inode holding the path text).<br><strong>Directory</strong> = <strong>2</strong> (its name in the parent + its own <code>.</code>) + 1 for each subdirectory (that subdirectory's <code>..</code>). Regular files inside don't count.<br>Sanity check: <strong>if any name still reaches the inode, the count is at least 1.</strong> Your 0 for 4.6 can't be right, because g and h still name it.</p>
+<p>Source: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf">OSTEP ch. 39</a>, the sections on hard links and symbolic links (unlink, reference counts, dangling symlinks).</p>
+<pre><code>4.6 again                  count of f's inode
+  start (f)                1
+  ln f g                   2
+  ln -s f s                2    s is its own inode
+  ln g h                   3    g and f are the same inode
+  rm f                     2    the names g and h remain
+4.7 again: d with 2 subdirectories + 1 file → 2 + 2 = 4   (you started from 1)</code></pre>
+<div class="quiz numeric" data-id="K1" data-answer="1"><p class="q">K1 <code>touch a; ln a b; ln b c; ln -s c s; rm a; rm c</code>. Link count of the inode that b names?</p><div class="why"><p>1 → 2 → 3 → 3 → 2 → <strong>1</strong>. Only the name b is left.</p></div></div>
+<div class="quiz" data-id="K2" data-answer="2"><p class="q">K2 Continuing: <code>cat s</code>?</p><ol class="opts"><li>prints the file via its stored inode</li><li>prints the file because b remains</li><li>fails, as the path c is gone</li><li>prints the path text that s stores</li></ol><div class="why"><p>A symlink stores a path, and <code>c</code> was removed, so it's dangling.</p></div></div>
+<div class="quiz numeric" data-id="K3" data-answer="4"><p class="q">K3 <code>mkdir d; mkdir d/x d/y d/z; touch d/f; rmdir d/z</code>. d's link count?</p><div class="why"><p>2 + 3 subdirectories = 5, the file doesn't count, then rmdir takes one away: <strong>4</strong>.</p></div></div>
+<div class="quiz numeric" data-id="K4" data-answer="8"><p class="q">K4 /home has a link count of 7. You run <code>mkdir /home/new</code>. /home's count now?</p><div class="why"><p>The new directory's <code>..</code> points at /home: <strong>8</strong>.</p></div></div>
+<p><strong>Drill.</strong> Random sequences of ln, ln -s, rm, mkdir and rmdir.</p>
+<div id="d-link"></div>
+
+<h2>4 · Spaced recall: offsets (you got these right in L5, keep them)</h2>
+<div class="quiz numeric" data-id="F1" data-answer="60"><p class="q">F1 fd = open("x") then fork(). The parent reads 25 bytes, then the child reads 35. What is the child's offset?</p><div class="why"><p>One open, so one shared offset: 25 + 35 = <strong>60</strong>.</p></div></div>
+<div class="quiz numeric" data-id="F2" data-answer="35"><p class="q">F2 Instead, after fork() <em>both</em> processes call open("x") again and use only the new fd. The parent reads 25, the child reads 35 through its new fd. The child's new offset?</p><div class="why"><p>The child's own open made its own entry: <strong>35</strong>.</p></div></div>
+</section>
+
+<section data-topic="U2 · pipeline formulas">
+<h2>5 · Throughput and latency (2.6, 2.7)</h2>
+<div class="table-scroll"><table class="data">
+<tr><th></th><th>Clock (ps)</th><th>Latency (ps)</th><th>Throughput (GIPS)</th></tr>
+<tr><td>SEQ</td><td>Σ stages <strong>+ r</strong></td><td>= clock</td><td><strong>1000 ÷</strong> clock</td></tr>
+<tr><td>PIPE, k stages</td><td>max stage <strong>+ r</strong></td><td>k × clock</td><td><strong>1000 ÷</strong> clock</td></tr>
+</table></div>
+<p class="callout"><span class="label">Unit check</span>A clock is in the <strong>hundreds of ps</strong>. Throughput is a <strong>small number of GIPS</strong> (about 1–20). Your 2.6 answer, 220, was a clock time given as a throughput. Your 2.7 answer, 14.2, was 1000 ÷ 70: the <strong>+ r</strong> is paid in every stage. Source: <a href="https://csapp.cs.cmu.edu/">CS:APP §4.4.1–4.4.3</a> (throughput = 1000 ÷ clock in ps; register delay per stage).</p>
+<p>Stages 50, 90, 40, 70 ps; register delay 15 ps.</p>
+<div class="quiz numeric" data-id="P1" data-answer="3.77" data-tol="0.006"><p class="q">P1 SEQ throughput (GIPS, 2 decimals)?</p><div class="why"><p>Clock = 250 + 15 = 265. 1000 ÷ 265 = <strong>3.77</strong>.</p></div></div>
+<div class="quiz numeric" data-id="P2" data-answer="9.52" data-tol="0.006"><p class="q">P2 PIPE throughput (GIPS)?</p><div class="why"><p>Clock = 90 + 15 = 105. 1000 ÷ 105 = <strong>9.52</strong>.</p></div></div>
+<div class="quiz numeric" data-id="P3" data-answer="420"><p class="q">P3 PIPE latency (ps)?</p><div class="why"><p>4 × 105 = <strong>420</strong>. That's longer than SEQ's 265, as it always is.</p></div></div>
+<p><strong>Drill.</strong> All four numbers for a random pipeline.</p>
+<div id="d-timing"></div>
+
+<h2>6 · CPI with fill (2.5)</h2>
+<p class="callout"><span class="label">Rule (slides 2.5)</span>cycles = instructions + stalls + squashed bubbles + <strong>4</strong> &nbsp;·&nbsp; <strong>CPI = cycles ÷ instructions</strong>.<br>Sanity check: a single-issue pipeline can't beat 1, so <strong>CPI ≥ 1</strong>. Your 3.57 was 50 ÷ 14: instructions ÷ the extra cycles, so the fraction was upside down and the instructions were left out of the top.</p>
+<div class="quiz numeric" data-id="R1" data-answer="1.375" data-tol="0.006"><p class="q">R1 40 instructions (halt included), 5 stall cycles, 6 squashed cycles. CPI?</p><div class="why"><p>(40 + 5 + 6 + 4) ÷ 40 = 55 ÷ 40 = <strong>1.375</strong>.</p></div></div>
+<div class="quiz numeric" data-id="R2" data-answer="1.02" data-tol="0.001"><p class="q">R2 200 instructions, no stalls or bubbles at all. CPI?</p><div class="why"><p>204 ÷ 200 = <strong>1.02</strong>. Only the fill is left.</p></div></div>
+<p><strong>Drill.</strong> Total cycles or CPI.</p>
+<div id="d-cpi"></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Ask me about anything that's unclear, and paste your results here (Lesson 6 too, if you haven't yet). Next: Lesson 8, Unit 5 (the TLB with odd page sizes, number of levels, the x86 L1 index, clock). Then the mock final on Dec 16.</p>
+<p class="muted">Read: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf">OSTEP ch. 40</a> (the inode and the multi-level index; about 15 min) is the best single source for §1–2. Cheat sheets: <a href="../../reference/0004-filesystem-cheatsheet.html">file systems</a> · <a href="../../reference/0001-pipeline-hazards-cheatsheet.html">pipeline</a>. <a href="0006-units-1-and-3.html">← Lesson 6</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/fs2.js"></script>
+<script src="../../assets/perf.js"></script>
+<script src="../../assets/minidrill.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+var ri = MiniDrill.ri, pk = MiniDrill.pk;
+
+FS2.maxkb(document.getElementById('d-max'));
+FS2.ios(document.getElementById('d-ios'));
+Perf.timing(document.getElementById('d-timing'));
+
+MiniDrill(document.getElementById('d-link'), function () {
+  if (Math.random() < 0.35) {
+    var subs = ri(0, 4), files = ri(0, 3), ops = ['mkdir d'], n = 0, trace = ['mkdir d → 2'];
+    for (var i = 0; i < subs; i++) { ops.push('mkdir d/s' + i); n++; trace.push('mkdir d/s' + i + ' → ' + (2 + n)); }
+    for (var j = 0; j < files; j++) { ops.push('touch d/f' + j); trace.push('touch d/f' + j + ' → ' + (2 + n) + ' (files don\'t count)'); }
+    if (subs && Math.random() < 0.5) { ops.push('rmdir d/s0'); n--; trace.push('rmdir d/s0 → ' + (2 + n)); }
+    return { q: '<code>' + ops.join('; ') + '</code>. Link count of d?', answer: 2 + n, how: '2 + one per subdirectory. ' + trace.join(' · ') };
+  }
+  var letters = 'abcdefgh'.split(''), names = { a: 1 }, cnt = 1, ops = ['touch a'], trace = ['touch a → 1'], used = ['a'];
+  function fresh() { var l = letters.filter(function (x) { return used.indexOf(x) < 0; }); var x = l[0]; used.push(x); return x; }
+  function hard() { return Object.keys(names).filter(function (k) { return names[k] === 1; }); }
+  var steps = ri(3, 6);
+  for (var s = 0; s < steps; s++) {
+    var kind = pk(['ln', 'ln', 'sym', 'rm', 'rm']);
+    if (kind === 'rm' && cnt <= 1) kind = 'ln';
+    if (kind === 'ln') { var src = pk(hard()), nn = fresh(); names[nn] = 1; cnt++; ops.push('ln ' + src + ' ' + nn); trace.push('ln ' + src + ' ' + nn + ' → ' + cnt); }
+    else if (kind === 'sym') { var t = pk(hard()), sn = fresh(); names[sn] = 2; ops.push('ln -s ' + t + ' ' + sn); trace.push('ln -s → ' + cnt + ' (new inode)'); }
+    else { var victim = pk(hard()); delete names[victim]; cnt--; ops.push('rm ' + victim); trace.push('rm ' + victim + ' → ' + cnt); }
+  }
+  var ask = pk(hard());
+  return { q: '<code>' + ops.join('; ') + '</code>. Link count of the inode that <code>' + ask + '</code> names?', answer: cnt, how: trace.join(' · ') };
+});
+
+MiniDrill(document.getElementById('d-cpi'), function () {
+  var I = ri(15, 120), st = ri(0, 25), sq = ri(0, 20), cyc = I + st + sq + 4;
+  var pre = I + ' instructions (halt included), ' + st + ' stall cycles, ' + sq + ' squashed cycles. ';
+  if (Math.random() < 0.4) return { q: pre + 'Total cycles, with the course fill convention?', answer: cyc, how: I + ' + ' + st + ' + ' + sq + ' + 4.' };
+  return { q: pre + 'CPI (2 decimals)?', answer: Math.round(cyc / I * 100) / 100, tol: 0.006, how: '(' + I + ' + ' + st + ' + ' + sq + ' + 4) ÷ ' + I + ' = ' + cyc + ' ÷ ' + I + '.' };
+});
+
+Score.mount(document.getElementById('score'));
+</script>
+</body>
+</html>

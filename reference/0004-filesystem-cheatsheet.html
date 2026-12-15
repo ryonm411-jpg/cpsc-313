@@ -66,6 +66,8 @@
 <tr><td>path reads</td><td>k names after /, nothing cached: <strong>2(k + 1)</strong></td></tr>
 <tr><td>hard link</td><td>same inode; not to dirs, not across file systems</td></tr>
 <tr><td>symlink</td><td>a file holding a path; to dirs, across file systems, may dangle</td></tr>
+<tr><td>link count (file)</td><td>= number of names. ln +1 · rm −1 · ln -s <strong>+0</strong> (new inode). Any name left → ≥ 1</td></tr>
+<tr><td>link count (dir)</td><td><strong>2</strong> (name in parent + its own .) + 1 per subdirectory (its ..). Files inside don't count</td></tr>
 </table>
 
 <h2>Coherence</h2>

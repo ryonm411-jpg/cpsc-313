@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer What Was Asked: Units 1 and 3</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 6</div>
+  <h1>Answer What Was Asked: Units 1 and 3</h1>
+  <p class="subtitle">Lesson 5 scored 18/39. Your weakest units were Unit 1 (3/8) and Unit 3 (3/8), so this lesson covers those two. Lesson 7 covers Unit 4 and the pipeline formulas, and Lesson 8 covers Unit 5. About 45 minutes. Each section ends in an endless drill: stop after 3 in a row.</p>
+</header>
+
+<h2>0 · Your misses have a pattern</h2>
+<p>Most of your wrong answers were not about concepts you didn't know. In each one you did most of the right work, and then either <strong>stopped one step early</strong> or <strong>left out one term</strong>:</p>
+<div class="table-scroll"><table class="data">
+<tr><th>Q</th><th>You gave</th><th>That number is…</th><th>What was asked</th></tr>
+<tr><td>1.3</td><td>0x49</td><td>the value call stores</td><td><em>where</em> it stores it: 0x4ff8</td></tr>
+<tr><td>1.6</td><td>9</td><td>0xF6 with its bits flipped</td><td>flip, <strong>+1</strong>, and a minus sign: −10</td></tr>
+<tr><td>2.6</td><td>220</td><td>the SEQ cycle time in ps</td><td>throughput = 1000 ÷ 220 = 4.55</td></tr>
+<tr><td>5.3</td><td>10</td><td>bits per level</td><td>the number of levels = 20 ÷ 10 = 2</td></tr>
+<tr><td>1.4</td><td>4th</td><td>the saved %rbp</td><td>one slot higher: the 5th</td></tr>
+<tr><td>2.7</td><td>14.2</td><td>1000 ÷ 70, with no register delay</td><td>1000 ÷ (70 + 20) = 11.11</td></tr>
+<tr><td>3.6</td><td>152</td><td>c + 3d, one memory access too many</td><td>c + 2d = 102</td></tr>
+<tr><td>4.7</td><td>3</td><td>1 + 2, starting from 1</td><td>2 + 2 = 4: a directory starts at 2</td></tr>
+</table></div>
+<p class="callout"><span class="label">Two habits for the CBTF</span><strong>1. Before you calculate, write down what the answer is</strong>: an address, a value, a count, GIPS, ns. Then check that your final number is that kind of thing.<br><strong>2. Write out the formula with all its terms</strong> before you put any numbers in. Most of the misses above are formulas with one term missing.</p>
+
+<!-- ============ 1 STACK ============ -->
+<section data-topic="U1 · stack">
+<h2>1 · The stack: where vs. what</h2>
+<p>This is the 4th time 1.3 has come up (Quiz 1, Lesson 4 G2, Lesson 5). Draw the stack every time. It takes 20 seconds.</p>
+<pre><code>             higher addresses (the caller's side)
+0x5000   ...                       ← %rsp before the call
+0x4ff8   0x49   return address     ← call: %rsp −= 8, then write valP there
+0x4ff0   old %rbp                  ← pushq %rbp
+0x4fe8   buffer quad 3
+0x4fe0   buffer quad 2
+0x4fd8   buffer quad 1             ← %rsp after moving down 0x18
+             lower addresses
+copy goes UP: quad 1 → 4fd8, 2 → 4fe0, 3 → 4fe8, 4 → 4ff0 (saved %rbp), 5 → 4ff8 (return address)</code></pre>
+<p class="callout"><span class="label">Rule</span><strong>Where</strong> call stores the return address = %rsp − 8 (a stack address, usually near 0x…ff8).<br><strong>What</strong> it stores = the address of the call + 9 (a code address, usually small).<br><strong>Which quad overwrites the return address</strong> = buffer bytes ÷ 8, + 1 for the saved %rbp (only if the function pushed it), + 1 for the return address itself.</p>
+
+<p>For S1–S4: <code>%rsp</code> = 0x3000 just before <code>call f</code>, and the call sits at 0x7f2.</p>
+<div class="quiz numeric text" data-id="S1" data-answer="2ff8"><p class="q">S1 At what address is the return address stored?</p><div class="why"><p>0x3000 − 8 = <strong>0x2ff8</strong>. (0 − 8 borrows: 0x3000 − 0x8 = 0x2ff8.)</p></div></div>
+<div class="quiz numeric text" data-id="S2" data-answer="7fb"><p class="q">S2 What value is stored there?</p><div class="why"><p>0x7f2 + 9: 2 + 9 = 11 = b, no carry → <strong>0x7fb</strong>.</p></div></div>
+<div class="quiz numeric" data-id="S3" data-answer="6"><p class="q">S3 f runs <code>pushq %rbp</code>, then moves %rsp down by 0x20 for a buffer. A copy writes quads into the buffer going up. Which quad overwrites the return address?</p><div class="why"><p>0x20 = 32 bytes = 4 quads; +1 for the saved %rbp; +1 for the return address → the <strong>6th</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="S4" data-answer="2ff0"><p class="q">S4 At what address is the saved %rbp?</p><div class="why"><p>Right below the return address: 0x2ff8 − 8 = <strong>0x2ff0</strong>.</p></div></div>
+<div class="quiz numeric" data-id="S5" data-answer="3"><p class="q">S5 A different function g does <em>not</em> push %rbp. It moves %rsp down 0x10 for a buffer. Which quad overwrites the return address?</p><div class="why"><p>2 quads of buffer, no saved %rbp, then the return address: the <strong>3rd</strong>.</p></div></div>
+<div class="quiz" data-id="S6" data-answer="3"><p class="q">S6 <code>popq %rdi</code>: which registers are written? (You missed this as 1.7.)</p><ol class="opts"><li>%rdi only</li><li>%rsp only</li><li>no registers</li><li>both: %rsp from valE, %rdi from valM</li></ol><div class="why"><p>Pop does two things: it loads the old top into rA (valM → dstM) and moves %rsp up by 8 (valE → dstE). push, call and ret write only %rsp.</p></div></div>
+<div class="quiz" data-id="S7" data-answer="0,1,2,3"><p class="q">S7 Which of these write %rsp? (select all)</p><ol class="opts"><li>pushq</li><li>popq</li><li>call</li><li>ret</li><li>rmmovq %rax, 0(%rsp)</li><li>mrmovq 0(%rsp), %rax</li></ol><div class="why"><p>push, pop, call, ret. The two moves only <em>use</em> %rsp as an address and leave it unchanged.</p></div></div>
+<p><strong>Drill.</strong> A random stack question each time: where, what, or which quad.</p>
+<div id="d-stack"></div>
+</section>
+
+<!-- ============ 2 BYTES ============ -->
+<section data-topic="U1 · bytes">
+<h2>2 · Bytes: little-endian and two's complement</h2>
+<p class="callout"><span class="label">Little-endian</span>Split the hex into byte pairs and read them <strong>from the right</strong>. The base address holds the rightmost pair, base + 1 holds the next pair to the left, and so on.<br>0x11 22 33 44 55 66 77 <u>88</u> at 0x100 → 0x100 = 88, 0x101 = 77, …, 0x107 = 11.<br>Your answer of 22 was the 2nd pair from the <em>left</em>. That's big-endian.</p>
+<p class="callout"><span class="label">Two's complement</span>If the top hex digit is 8–f, the number is negative. <strong>Use subtraction, which is one step:</strong> value − 256 for 8 bits, value − 65,536 for 16 bits.<br>0xF6 = 246 → 246 − 256 = −10.<br>Your answer of 9 was 0x09, the flipped bits. Flipping is only step 1 of 3 (flip, +1, minus sign). The subtraction method has no step 2 to forget.</p>
+<div class="quiz numeric text" data-id="B1" data-answer="89"><p class="q">B1 The quad 0x0123456789abcdef is stored at 0x200. Which byte is at 0x203?</p><div class="why"><p>Pairs from the right: ef (0x200), cd (0x201), ab (0x202), <strong>89</strong> (0x203).</p></div></div>
+<div class="quiz numeric text" data-id="B2" data-answer="01|1"><p class="q">B2 Same quad. Which byte is at 0x207?</p><div class="why"><p>The last address holds the leftmost pair: <strong>01</strong>.</p></div></div>
+<div class="quiz numeric" data-id="B3" data-answer="-100"><p class="q">B3 The 8-bit value 0x9C, as signed decimal?</p><div class="why"><p>0x9C = 9×16 + 12 = 156. 156 − 256 = <strong>−100</strong>.</p></div></div>
+<div class="quiz numeric" data-id="B4" data-answer="127"><p class="q">B4 The 8-bit value 0x7F, as signed decimal?</p><div class="why"><p>The top digit is 7 (&lt; 8), so it's positive: <strong>127</strong>, the largest 8-bit signed value.</p></div></div>
+<div class="quiz numeric" data-id="B5" data-answer="-16"><p class="q">B5 The 16-bit value 0xFFF0, as signed decimal?</p><div class="why"><p>65,520 − 65,536 = <strong>−16</strong>. A run of leading f's means a small negative number.</p></div></div>
+<div class="quiz numeric text" data-id="B6" data-answer="fb"><p class="q">B6 Write −5 as an 8-bit hex value.</p><div class="why"><p>Go the other way: 256 − 5 = 251 = <strong>0xFB</strong>.</p></div></div>
+<p><strong>Drill.</strong> Endianness and two's complement, mixed.</p>
+<div id="d-bytes"></div>
+</section>
+
+<!-- ============ 3 DM ============ -->
+<section data-topic="U3 · caches">
+<h2>3 · Direct-mapped: the hidden conflict (3.2)</h2>
+<p class="callout"><span class="label">Rule</span><strong>block</strong> = address ÷ line size (drop the remainder) &nbsp;·&nbsp; <strong>line</strong> = block mod number of lines &nbsp;·&nbsp; <strong>tag</strong> = block ÷ number of lines.<br>Same line, different tag → the old block is evicted.<br>Shortcut for 16-byte lines: the block number is the address without its last hex digit.</p>
+<pre><code>3.2 again: 4 lines × 16 bytes
+addr   block  line  tag   result
+0x00     0     0     0    miss
+0x04     0     0     0    hit
+0x40     4     0     1    miss  (evicts block 0: same line 0, different tag)
+0x08     0     0     0    miss  (block 0 was evicted)
+0x10     1     1     0    miss
+0x44     4     0     1    miss  (block 0 evicted block 4)
+                          → 5 misses</code></pre>
+<p>You answered 3, which is what you'd get if 0x00 and 0x40 lived in different lines. 0x40 is 64 = block 4, and 4 mod 4 = 0, so they share line 0.</p>
+<div class="quiz numeric" data-id="C1" data-answer="5"><p class="q">C1 Direct-mapped, 4 lines × 16 bytes, starts empty. Byte reads: 0x10, 0x18, 0x50, 0x14, 0x90, 0x1c. Misses?</p><div class="why"><p>Blocks 1, 1, 5, 1, 9, 1 → lines 1, 1, 1, 1, 1, 1 (all of them!). Tags 0, 0, 1, 0, 2, 0. miss, hit, miss, miss, miss, miss = <strong>5</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C2" data-answer="3"><p class="q">C2 The same reads, but the cache is 2-way LRU with the same total of 4 lines (so 2 sets).</p><div class="why"><p>set = block mod 2. Blocks 1, 5 and 9 are all odd → set 1. 1 miss · 1 hit · 5 miss [1,5] · 1 hit [5,1] · 9 miss, evicts the LRU block, 5: [1,9] · 1 hit → <strong>3</strong>. Two ways let 1 survive.</p></div></div>
+<p><strong>Drill.</strong> Mark the hits. Everything you don't mark counts as a miss.</p>
+<div id="d-dm"></div>
+
+<h2>4 · Looping over too many blocks with LRU (3.3)</h2>
+<p class="callout"><span class="label">Rule</span>k blocks read in the same order, over and over, in a fully associative LRU cache with n lines:<br>k ≤ n: only the first pass misses → <strong>k misses</strong> in total.<br>k &gt; n: <strong>every access misses</strong> → k × passes. The block you need next is always the one LRU just evicted.</p>
+<p>3.3: 5 blocks × 3 passes = 15 accesses, so 15 misses. 30 is impossible: <strong>you can't have more misses than accesses.</strong> That's a quick sanity check for any answer.</p>
+<div class="quiz numeric" data-id="C3" data-answer="60"><p class="q">C3 Fully associative LRU, 4 lines. 6 blocks are read in order, 10 times. Misses?</p><div class="why"><p>6 &gt; 4 → every access misses: 6 × 10 = <strong>60</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C4" data-answer="4"><p class="q">C4 Same cache, but 4 blocks, 10 times. Misses?</p><div class="why"><p>They all fit. Only the cold misses: <strong>4</strong>.</p></div></div>
+<p><strong>Drill.</strong> Fully associative LRU traces.</p>
+<div id="d-lru"></div>
+
+<h2>5 · Access time and write misses (3.5, 3.6)</h2>
+<p class="callout"><span class="label">Rule: read which kind of miss time you were given</span>Given a <strong>miss penalty</strong> (the extra cost): average = hit time + miss rate × penalty. You <em>always</em> pay the hit time.<br>Given a <strong>total miss time</strong>: average = hit rate × hit time + miss rate × miss time.<br>3.5: 2 + 0.10 × 100 = <strong>12</strong>. Sanity check: the average has to be between the hit time and the hit time plus the penalty. 180 is far outside that range.</p>
+<p class="callout"><span class="label">Rule: write-back, write-allocate write miss</span>List what the hardware does, then add up the steps:<br>1. Victim dirty? Write it back: <strong>d</strong>.<br>2. Fetch the new line: <strong>d</strong>.<br>3. Write into the cache: <strong>c</strong>.<br>Clean victim = c + d. Dirty victim = c + 2d. A write <em>hit</em> = c (just set the dirty bit).<br>Your 152 = c + 3d. Each memory trip has a reason, and there are only two here.</p>
+<div class="quiz numeric" data-id="C5" data-answer="9"><p class="q">C5 L1 hit time 4 cycles, miss rate 5%, miss penalty 100 cycles. Average access time?</p><div class="why"><p>4 + 0.05 × 100 = <strong>9</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C6" data-answer="13" data-tol="0.01"><p class="q">C6 Hit time 2 ns, total miss time 112 ns, hit rate 90%. Average access time (ns)?</p><div class="why"><p>0.9 × 2 + 0.1 × 112 = 1.8 + 11.2 = <strong>13</strong>. (Same thing as 2 + 0.1 × 110: the total miss time already includes the hit time.)</p></div></div>
+<div class="quiz numeric" data-id="C7" data-answer="83"><p class="q">C7 Write-back, write-allocate: c = 3, d = 40. A write misses and the victim is dirty. Time?</p><div class="why"><p>d + d + c = 40 + 40 + 3 = <strong>83</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C8" data-answer="43"><p class="q">C8 Same cache, a write miss with a clean victim?</p><div class="why"><p>No write-back: d + c = <strong>43</strong>.</p></div></div>
+<p><strong>Drill.</strong> Every write policy combination (course conventions from Quiz 3).</p>
+<div id="d-write"></div>
+<p><strong>Drill.</strong> Averages and Amdahl.</p>
+<div id="d-amdahl"></div>
+
+<h2>6 · Coherence: the course MSI vs. MESI (3.7)</h2>
+<p class="callout"><span class="label">Rule</span>Use the diagram you're given on the exam. These are the edges that differ from the textbook:<br><strong>Course MSI (slide 3.7):</strong> another core reads or writes a line you hold in M → write it back and go to <strong>I</strong>.<br><strong>MESI:</strong> a remote read of M → write back, go to <strong>S</strong>. A remote write → I.<br>E + a local write → M, silently (no bus traffic). S + a local write → broadcast an invalidate, then M.</p>
+<div class="quiz" data-id="C9" data-answer="2"><p class="q">C9 Course MSI: core 1 holds a line in M. Core 2 <em>reads</em> it. Core 1's state?</p><ol class="opts"><li>M</li><li>S</li><li>I</li></ol><div class="why"><p><strong>I</strong> on the course MSI diagram (with a write-back).</p></div></div>
+<div class="quiz" data-id="C10" data-answer="2"><p class="q">C10 MESI: the same thing (M, remote read). Core 1's state?</p><ol class="opts"><li>M</li><li>E</li><li>S</li><li>I</li></ol><div class="why"><p>MESI downgrades to <strong>S</strong>.</p></div></div>
+<p><strong>Drill.</strong> State transitions.</p>
+<div id="d-coh"></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Paste your results. Next is Lesson 7 (Unit 4 + the pipeline formulas), then Lesson 8 (Unit 5), then the mock final on Dec 16.</p>
+
+<p class="muted">Course conventions used: CPI with fill and MSI M → I (slides 2.5 and 3.7); write costs from the Quiz 3 lessons. <a href="index.html">← Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/cache.js"></script>
+<script src="../../assets/score.js"></script>
+<script src="../../assets/minidrill.js"></script>
+<script>
+var ri = MiniDrill.ri, pk = MiniDrill.pk, hx = MiniDrill.hx;
+
+MiniDrill(document.getElementById('d-stack'), function () {
+  var rsp = ri(2, 15) * 0x1000 + pk([0, 0x100, 0x800, 0x400]), call = ri(0x30, 0xfff), buf = 8 * ri(1, 6), push = Math.random() < 0.7;
+  var setup = '<code>%rsp</code> = 0x' + hx(rsp) + ' just before <code>call f</code>, which sits at 0x' + hx(call) + '. ';
+  var kind = pk(['where', 'what', 'quad', 'quad', 'rbp']);
+  if (kind === 'where') return { q: setup + 'At what <strong>address</strong> is the return address stored?', hex: true, answer: hx(rsp - 8), how: '%rsp − 8. That\'s a stack address, not the code address (that would be 0x' + hx(call + 9) + ').' };
+  if (kind === 'what') return { q: setup + 'What <strong>value</strong> does call push?', hex: true, answer: hx(call + 9), how: 'the call\'s address + 9 (call is 9 bytes). It\'s stored at 0x' + hx(rsp - 8) + '.' };
+  if (kind === 'rbp') return { q: setup + 'f runs <code>pushq %rbp</code>. At what address is the saved %rbp?', hex: true, answer: hx(rsp - 16), how: 'the return address is at %rsp − 8 = 0x' + hx(rsp - 8) + ', and the saved %rbp goes 8 below it.' };
+  var n = buf / 8 + (push ? 1 : 0) + 1;
+  return { q: setup + 'f ' + (push ? 'runs <code>pushq %rbp</code>, then ' : 'does <em>not</em> push %rbp; it ') + 'moves %rsp down 0x' + hx(buf) + ' for a buffer. A copy writes quads upward from the buffer. Which quad (1, 2, …) overwrites the return address?', answer: n,
+    how: buf + ' bytes = ' + buf / 8 + ' quads' + (push ? ', + 1 saved %rbp' : '') + ', + 1 → quad ' + n + '.' };
+});
+
+MiniDrill(document.getElementById('d-bytes'), function () {
+  var kind = pk(['endian', 'endian', 'tc8', 'tc8', 'tc16', 'enc']);
+  if (kind === 'endian') {
+    var bytes = []; for (var i = 0; i < 8; i++) bytes.push(('0' + hx(ri(0, 255))).slice(-2));
+    var base = ri(1, 0x3f) * 0x10, k = ri(0, 7);
+    return { q: 'The quad 0x' + bytes.join('') + ' is stored at 0x' + hx(base) + ' (little-endian). Which byte is at 0x' + hx(base + k) + '?', hex: true, answer: bytes[7 - k],
+      how: 'offset ' + k + ' from the base → pair ' + (k + 1) + ' counting from the <em>right</em>.' };
+  }
+  if (kind === 'tc8') { var v = ri(0, 255); return { q: 'The 8-bit value 0x' + ('0' + hx(v)).slice(-2) + ', as signed decimal?', answer: v >= 128 ? v - 256 : v, how: v >= 128 ? 'the top digit is ≥ 8, so it\'s negative: ' + v + ' − 256.' : 'the top digit is &lt; 8, so it\'s just ' + v + '.' }; }
+  if (kind === 'tc16') { var w = 65536 - ri(1, 300); return { q: 'The 16-bit value 0x' + hx(w) + ', as signed decimal?', answer: w - 65536, how: w + ' − 65,536.' }; }
+  var x = ri(1, 128);
+  return { q: 'Write −' + x + ' as an 8-bit hex value.', hex: true, answer: ('0' + hx(256 - x)).slice(-2), how: '256 − ' + x + ' = ' + (256 - x) + '.' };
+});
+
+Cache.access(document.getElementById('d-dm'));
+Cache.trace(document.getElementById('d-lru'), ['lru']);
+Cache.write(document.getElementById('d-write'));
+Cache.amdahl(document.getElementById('d-amdahl'));
+Cache.coherence(document.getElementById('d-coh'));
+Score.mount(document.getElementById('score'));
+</script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Labs, Replayed</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 8</div>
+  <h1>The Labs, Replayed</h1>
+  <p class="subtitle">Every hand-worked question type from Labs 1–10, with new numbers. The PrairieLearn lab scores don't tell us what you can do yourself, so this lesson treats every lab as new material. Labs 5 and 8 were never submitted, so the Lab 8 file-size and convolution questions are here too. Each section opens with the one rule you need, then the questions. Sheets only, no calculator except for Amdahl. About 50 minutes. The full answers to the original labs are in <code>learn/LABS-L1-L10.md</code>.</p>
+</header>
+
+<section data-topic="U1 · data (L1, L3)">
+<h2>1 · Bytes, alignment, argv (Lab 1, Lab 3)</h2>
+<p class="callout"><span class="label">Rules</span><strong>Greatest alignment</strong> = the value of the address's lowest 1 bit. Look only at the last hex digit: odd → 1; 2, 6, a, e → 2; 4, c → 4; 8 → 8; 0 → look at the next digit.<br><strong>Little-endian:</strong> the byte at the lowest address is the <em>least</em> significant, so read the 8 bytes backwards.<br><strong>Valid range</strong> = [start, start + valid_mem). A <code>read_quad</code> needs all 8 bytes inside it: addr + 8 ≤ end.<br><strong>argv</strong>: the shell splits on spaces, quotes keep one argument together, and argv[0] is the program.</p>
+<div class="quiz numeric" data-id="A1" data-answer="14940"><p class="q">A1 0x3a5c in decimal?</p><div class="why"><p>3·4096 + 10·256 + 5·16 + 12 = 12288 + 2560 + 80 + 12 = <strong>14,940</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="A2" data-answer="1388"><p class="q">A2 5000 in hex?</p><div class="why"><p>5000 = 19·256 + 136. 19 = 0x13 and 136 = 0x88, so <strong>0x1388</strong>.</p></div></div>
+<div class="quiz numeric" data-id="A3" data-answer="8"><p class="q">A3 Greatest alignment of address 0x2f1c8?</p><div class="why"><p>The last digit 8 = 1000₂, so <strong>8</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="A4" data-answer="910005aa427c001e"><p class="q">A4 Little-endian. Memory at 0x2000: <code>1e 00 7c 42 aa 05 00 91</code>. The <code>int64_t</code> at 0x2000, in hex?</p><div class="why"><p>Read the bytes backwards: <strong>0x910005aa427c001e</strong>.</p></div></div>
+<div class="quiz numeric" data-id="A5" data-answer="5"><p class="q">A5 <code>./prog -x a.c "b c" d</code>. argc?</p><div class="why"><p>./prog, -x, a.c, <em>b c</em> (one argument: the quotes hold it together), d → <strong>5</strong>. argv[3] is "b c".</p></div></div>
+<div class="quiz" data-id="A6" data-answer="0,2"><p class="q">A6 start_addr = 0x4a00, valid_mem = 0x1f0. Which <code>read_quad</code> calls succeed? (pick all)</p><ol class="opts"><li>0x4a00</li><li>0x4bec</li><li>0x4be8</li><li>0x49f8</li></ol><div class="why"><p>End = 0x4bf0. 0x4be8 + 8 = 0x4bf0 ≤ end: OK. 0x4bec + 8 = 0x4bf4 runs past the end. 0x49f8 is below the start.</p></div></div>
+<div class="quiz" data-id="A7" data-answer="0,3"><p class="q">A7 Which of these must call <code>read_quad</code>? (pick all)</p><ol class="opts"><li>ret</li><li>call</li><li>pushq</li><li>mrmovq</li></ol><div class="why"><p>ret <em>reads</em> the return address and mrmovq reads memory. call and pushq <em>write</em> (write_quad).</p></div></div>
+<p><strong>Drill.</strong> Greatest alignment.</p>
+<div id="d-align"></div>
+</section>
+
+<section data-topic="U1 · y86 (L2, L3)">
+<h2>2 · Decode, encode, condition codes (Lab 2)</h2>
+<p class="callout"><span class="label">Rules</span>Lengths: halt/nop/ret <strong>1</strong> · rrmovq/OPq/cmov/push/pop <strong>2</strong> · jXX/call <strong>9</strong> · irmovq/rmmovq/mrmovq <strong>10</strong>.<br>The register byte is always <strong>rA rB</strong>. For mrmovq <code>D(rB), rA</code> the destination is rA, which comes <em>first</em> even though it's written last. The constant is little-endian.<br><strong>CCs</strong>: only OPq sets them. <code>subq %rsi, %rax</code> means rax ← rax − rsi.</p>
+<div class="quiz" data-id="B1" data-answer="1"><p class="q">B1 Bytes at 0x500: <code>50 3a 10 00 00 00 00 00 00 00</code>. The instruction?</p><ol class="opts"><li>mrmovq 0x10(%rbx), %r10</li><li>mrmovq 0x10(%r10), %rbx</li><li>rmmovq %rbx, 0x10(%r10)</li><li>mrmovq 0x1000(%r10), %rbx</li></ol><div class="why"><p>50 = mrmovq. rA = 3 (%rbx, the destination), rB = a (%r10, the base). D = 0x10.</p></div></div>
+<div class="quiz numeric text" data-id="B2" data-answer="5096f401000000000000"><p class="q">B2 Encode <code>mrmovq 0x1f4(%rsi), %r9</code> (all 10 bytes, no spaces).</p><div class="why"><p>50, then rA = 9 (%r9) and rB = 6 (%rsi), then f4 01 and six 00 bytes: <strong>5096f401000000000000</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="B3" data-answer="30e"><p class="q">B3 Starting at 0x300: <code>irmovq</code>, <code>addq</code>, <code>pushq</code>, <code>call</code>. Address of the <code>call</code>?</p><div class="why"><p>0x300 + 10 + 2 + 2 = <strong>0x30e</strong>.</p></div></div>
+<div class="quiz" data-id="B4" data-answer="0"><p class="q">B4 <code>irmovq $5, %rax; irmovq $-5, %rbx; addq %rax, %rbx; jle T</code>. Taken?</p><ol class="opts"><li>Yes, because ZF is set</li><li>No, because SF is clear</li><li>No, because irmovq clears CCs</li><li>Yes, because SF is set</li></ol><div class="why"><p>5 + (−5) = 0 → ZF = 1. jle = (SF ^ OF) | ZF → taken.</p></div></div>
+<div class="quiz" data-id="B5" data-answer="1"><p class="q">B5 <code>irmovq $7, %rax; irmovq $9, %rbx; xorq %rax, %rbx; jl T</code>. Taken?</p><ol class="opts"><li>Yes, the result is negative</li><li>No, the result is positive</li><li>Yes, the result is zero</li><li>No, xorq never sets SF</li></ol><div class="why"><p>0111 ^ 1001 = 1110 = 14 &gt; 0 → SF = 0 → not taken. (In Lab 2, 6 ^ −8 = −2 was negative because −8 has all its top bits set.)</p></div></div>
+<div class="quiz" data-id="B6" data-answer="2"><p class="q">B6 <code>func(a0, a1)</code> must return <code>a1 − a0</code>. Which is right?</p><ol class="opts"><li>rrmovq %rdi,%rax · subq %rsi,%rax</li><li>rrmovq %rsi,%rax · subq %rax,%rdi</li><li>rrmovq %rsi,%rax · subq %rdi,%rax</li><li>rrmovq %rdi,%rax · subq %rax,%rsi</li></ol><div class="why"><p>a0 = %rdi, a1 = %rsi. <code>subq %rdi, %rax</code> → rax = a1 − a0. The answer goes in %rax.</p></div></div>
+<div class="quiz numeric" data-id="B7" data-answer="3"><p class="q">B7 A new instruction <code>opq rA, rB, rC</code> (rC ← rA op rB). Fewest bytes?</p><div class="why"><p>icode/ifun (1) + rA rB (1) + rC and 4 spare bits (1) = <strong>3</strong>. No new stage is needed: the register file already reads two registers and writes one through dstE.</p></div></div>
+</section>
+
+<section data-topic="U2 · pipeline (L4)">
+<h2>3 · Timing and forwarding (Lab 4)</h2>
+<p class="callout"><span class="label">Rules</span>SEQ: latency = clock = <strong>k·s + r</strong>. PIPE: clock = <strong>s + r</strong>, latency = <strong>k·(s + r)</strong>. Throughput (GIPS) = 1000 ÷ clock in ps.<br><strong>Forwarding source</strong> (when the consumer is in Decode): producer 1 back → in E → <code>e_valE</code>. 2 back → in M → <code>M_valE</code>, or <code>m_valM</code> for a load. 3 back → in W → <code>W_valE</code> / <code>W_valM</code>. 4+ back → it's already in the register file. <strong>If two producers wrote the register, the newest wins.</strong> A load used by the very next instruction stalls 1 cycle, then gets <code>m_valM</code>.</p>
+<p>7 stages of 80 ps each, register delay 10 ps.</p>
+<div class="quiz numeric" data-id="C1" data-answer="570"><p class="q">C1 SEQ latency (ps)?</p><div class="why"><p>7 × 80 + 10 = <strong>570</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C2" data-answer="630"><p class="q">C2 PIPE latency (ps)?</p><div class="why"><p>7 × (80 + 10) = <strong>630</strong>. Pipelining makes latency <em>worse</em>.</p></div></div>
+<div class="quiz numeric" data-id="C3" data-answer="11.11" data-tol="0.006"><p class="q">C3 PIPE throughput (GIPS, 2 decimals)?</p><div class="why"><p>1000 ÷ 90 = <strong>11.11</strong>.</p></div></div>
+<p>For C4–C7, what does <code>forwardA</code> output for the last instruction's srcA when it is in Decode?</p>
+<div class="quiz" data-id="C4" data-answer="1"><p class="q">C4 <code>irmovq $1,%rax · nop · addq %rax,%rbx</code></p><ol class="opts"><li>e_valE</li><li>M_valE</li><li>W_valE</li><li>m_valM</li></ol><div class="why"><p>%rax is produced 2 back → in M → M_valE.</p></div></div>
+<div class="quiz" data-id="C5" data-answer="0"><p class="q">C5 <code>irmovq $1,%rax · irmovq $2,%rax · addq %rax,%rbx</code></p><ol class="opts"><li>e_valE</li><li>M_valE</li><li>W_valE</li><li>d_valA</li></ol><div class="why"><p>Both write %rax. The newest (1 back, in E) wins → e_valE.</p></div></div>
+<div class="quiz" data-id="C6" data-answer="3"><p class="q">C6 <code>mrmovq 0(%rdi),%rcx · addq %rcx,%rdx</code> (after the stall)</p><ol class="opts"><li>e_valE</li><li>M_valE</li><li>W_valM</li><li>m_valM</li></ol><div class="why"><p>Load-use: 1 bubble. Then the load is in M, and its value comes out of memory → m_valM.</p></div></div>
+<div class="quiz" data-id="C7" data-answer="2"><p class="q">C7 <code>irmovq $3,%rsi · nop · nop · nop · xorq %rsi,%rax</code></p><ol class="opts"><li>W_valE</li><li>M_valE</li><li>register file</li><li>e_valE</li></ol><div class="why"><p>4 back: irmovq has already written back. selectA's value (the register file) is up to date.</p></div></div>
+<div class="quiz" data-id="C8" data-answer="2"><p class="q">C8 PIPE with forwarding vs. the nops PIPE- needs for the same data hazards. Forwarding stalls…</p><ol class="opts"><li>more cycles than the nops</li><li>exactly as many cycles</li><li>at most as many cycles</li><li>never for any program</li></ol><div class="why"><p>Forwarding removes most hazards. Load-use still stalls 1 cycle, so the right answer is "at most", not "never".</p></div></div>
+</section>
+
+<section data-topic="U3 · caches (L6, L7)">
+<h2>4 · Cache traces, replacement, Amdahl (Labs 6–7)</h2>
+<p class="callout"><span class="label">Rules</span>Split the address <strong>tag | index | offset</strong>: offset bits = log₂(block), index bits = log₂(sets). <strong>Update the table after every miss.</strong> An earlier miss can evict a line that a later access would have hit.<br>AMAT (lab form) = (1 − m)·hit + m·miss. Amdahl: new time = unchanged part + sped-up part ÷ factor.<br><strong>MRU</strong> evicts the line used <em>last</em>. <strong>LFU</strong> evicts the lowest count (ties → earliest slot). <strong>FIFO</strong> counts only insertions: hits don't change the order.</p>
+<p>Direct-mapped, 8 slots, 16-byte blocks, 12-bit addresses. Starting tags by index 000–111: <code>01011 11110 11110 10001 10000 10011 00000 10100</code>.</p>
+<div class="quiz numeric" data-id="D1" data-answer="3"><p class="q">D1 Access 0x2b4, 0xf05, 0x8b0, 0xf20, 0x060, 0xf0a in that order. Hits?</p><div class="why"><p>2b4: idx 3, tag 00101 → miss (slot 3 now holds 00101). f05: idx 0, tag 11110 → miss. <strong>8b0: idx 3, tag 10001: it was in the starting table, but 2b4 evicted it → miss.</strong> f20: idx 2 → hit. 060: idx 6, tag 00000 → hit. f0a: idx 0, tag 11110 (loaded by f05) → hit. <strong>3</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D2" data-answer="8.48" data-tol="0.01"><p class="q">D2 Miss rate 8%, hit 4 ns, miss 60 ns. Average access time (ns)?</p><div class="why"><p>0.92 × 4 + 0.08 × 60 = 3.68 + 4.8 = <strong>8.48</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D3" data-answer="190"><p class="q">D3 400 s, 70% in memory. Memory becomes 4× faster. New time (s)?</p><div class="why"><p>400 × (0.3 + 0.7/4) = 400 × 0.475 = <strong>190</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D4" data-answer="1.43" data-tol="0.006"><p class="q">D4 40% of the time in memory. The ALU becomes 2× faster. Speedup (2 decimals)?</p><div class="why"><p>1 ÷ (0.4 + 0.6/2) = 1 ÷ 0.7 = <strong>1.43</strong>. The ALU share is 60%, not 40%.</p></div></div>
+<div class="quiz numeric text" data-id="D5" data-answer="3a7f80"><p class="q">D5 64-byte cache lines. The miss on address 0x3a7f9e copies a line starting where?</p><div class="why"><p>Clear the 6 offset bits: 0x9e = 1001 1110 → 1000 0000. <strong>0x3a7f80</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D6" data-answer="2"><p class="q">D6 64-byte instruction-cache lines. A 40-byte function starts at 0x7e0. How many lines does it occupy?</p><div class="why"><p>0x7e0 … 0x807 crosses the 0x800 boundary → <strong>2</strong>. (In Lab 6, double_item at 0x420 did the same thing.)</p></div></div>
+<div class="quiz" data-id="D7" data-answer="2"><p class="q">D7 Order of a cache read:</p><ol class="opts"><li>tag → set → valid → bytes</li><li>valid → set → tag → bytes</li><li>set → valid → tag → bytes</li><li>set → tag → dirty → bytes</li></ol><div class="why"><p>Use the index bits to find the set, check the valid bits, compare tags, return the bytes. The dirty bit is only for writes.</p></div></div>
+<p><strong>Drill.</strong> 4-slot fully-associative cache, LRU / MRU / LFU / FIFO. This is the Lab 6.8–6.11 format.</p>
+<div id="d-repl"></div>
+</section>
+
+<section data-topic="U4 · files + convolution (L8, L9)">
+<h2>5 · Convolution and file indexes (Labs 8–9)</h2>
+<p class="callout"><span class="label">Rules</span><strong>Convolution</strong>: out[i][j] = Σ filter[a][b] · in[i−1+a][j−1+b]. Cells outside the image count as 0.<br>In the lab code, <strong>write count</strong> = 1 (the clear) + one per filter position that stays inside the image: interior 10, edge 7, corner 5.<br><code>input[c][y][x]</code>: <strong>x is contiguous</strong>. The last x of one row sits next to the first x of the next row, and the last row of one layer sits next to the first row of the next layer.<br><strong>dirent (Lab 9)</strong>: entry size = (6 + namelen) rounded up to 4. Skip ino 0 and keep scanning.</p>
+<p>Filter <code>[[1,2,1],[0,3,0],[2,1,2]]</code>. Image layer (rows 0–2):</p>
+<pre><code>row 0:  4  7  1  9
+row 1:  6  2  8  3
+row 2:  5  0  4  7</code></pre>
+<div class="quiz numeric" data-id="E1" data-answer="43"><p class="q">E1 out[1][1]?</p><div class="why"><p>Top row 1·4 + 2·7 + 1·1 = 19. Middle 0·6 + 3·2 + 0·8 = 6. Bottom 2·5 + 1·0 + 2·4 = 18. Total <strong>43</strong>.</p></div></div>
+<div class="quiz numeric" data-id="E2" data-answer="22"><p class="q">E2 out[0][0] (top-left corner)?</p><div class="why"><p>Only filter[1][1], [1][2], [2][1], [2][2] land inside: 3·4 + 0·7 + 1·6 + 2·2 = 12 + 0 + 6 + 4 = <strong>22</strong>.</p></div></div>
+<div class="quiz numeric" data-id="E3" data-answer="7"><p class="q">E3 1440 × 1920 image. How many times is <code>output[0][700][0]</code> written?</p><div class="why"><p>Left edge (x = 0), not top or bottom: clear + top, top-right, center, right, bottom, bottom-right = <strong>7</strong>.</p></div></div>
+<div class="quiz" data-id="E4" data-answer="1"><p class="q">E4 Which pair is next to each other in memory?</p><ol class="opts"><li>in[c][y][x] and in[c][y+1][x]</li><li>in[c][y][x] and in[c][y][x+1]</li><li>in[c][y][x] and in[c+1][y][x]</li><li>in[c][H-1][x] and in[c+1][0][x]</li></ol><div class="why"><p>Only x is contiguous. Option 4 is contiguous only when x = WIDTH−1 → 0.</p></div></div>
+<div class="quiz numeric" data-id="E5" data-answer="16"><p class="q">E5 Lab 9 dirent, name "Heron01" (7 chars). Entry size in bytes?</p><div class="why"><p>6 + 7 = 13 → round up to <strong>16</strong>.</p></div></div>
+<p>Lab 9 inode: 4096-byte blocks, 8-byte pointers, 10 direct + 1 double indirect.</p>
+<div class="quiz" data-id="E6" data-answer="2"><p class="q">E6 LBN 5000. Which slots, (double-indirect slot, slot in the 2nd-level block)?</p><ol class="opts"><li>(9, 392)</li><li>(10, 392)</li><li>(9, 382)</li><li>(4, 904)</li></ol><div class="why"><p>p = 4096 / 8 = 512. idx = 5000 − 10 = 4990. 4990 ÷ 512 = 9 r 382 → (9, 382). Subtract the directs first, and use 8-byte pointers.</p></div></div>
+<div class="quiz numeric" data-id="E7" data-answer="-1"><p class="q">E7 i_size = 20,000 bytes. LBN 5 → BAD_PBN or a block? Type −1 for BAD, 1 for a block.</p><div class="why"><p>ceil(20000 / 4096) = 5 blocks, LBNs 0–4. 5 is past EOF → <strong>BAD</strong>.</p></div></div>
+<p><strong>Drill.</strong> Maximum file size (the Lab 8-Ind.9–12 format).</p>
+<div id="d-max"></div>
+</section>
+
+<section data-topic="U5 · VM (L10)">
+<h2>6 · Address translation, end to end (Lab 10)</h2>
+<p class="callout"><span class="label">Rules</span><strong>Page offset bits = log₂(page size).</strong> 2048-byte pages → <strong>11</strong>, not 8. (The bit ranges in your Lab 10 paste used 8 and 9. Both are wrong.)<br>Order: VPN → TLB (hit only if <strong>valid = 1</strong>) → else page table (P = 0 → fault) → PA = PPN ∥ offset → split the PA for the cache → hit only if <strong>valid = 1 and the tag matches</strong>.<br>Cache bits: offset = log₂(line), index = log₂(lines ÷ ways).<br><strong>2-level 32-bit walk (Lab 10.2)</strong>: L1 index = VA ≫ 22, L2 index = (VA ≫ 12) &amp; 0x3ff, offset = VA &amp; 0xfff. Every requested permission must be set: <code>(PERM &amp; perms) == perms</code>.</p>
+<p>The Lab 10.1 system: 16-bit VA, 18-bit PA, 2048-byte pages, L1 4-way with 16 lines of 4 bytes. Use the TLB, page table and cache tables from Lab 10.1 (open your paste, or <code>LABS-L1-L10.md</code>).</p>
+<div class="quiz numeric" data-id="F1" data-answer="4"><p class="q">F1 Lowest bit of the cache tag?</p><div class="why"><p>offset = 2 bits (1–0), sets = 16/4 = 4 → index = 2 bits (3–2), so the tag is bits 17–<strong>4</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="F2" data-answer="2eb4e"><p class="q">F2 VA 0x1b4e. Physical address?</p><div class="why"><p>VPN = 0x1b4e ≫ 11 = 3, offset 0x34e. TLB: VPN 0x03 is valid → PPN 0x5d. PA = 0x5d ≪ 11 | 0x34e = 0x2e800 | 0x34e = <strong>0x2eb4e</strong>.</p></div></div>
+<div class="quiz" data-id="F3" data-answer="1"><p class="q">F3 Same PA 0x2eb4e. Cache?</p><ol class="opts"><li>hit in set 3</li><li>miss in set 3</li><li>hit in set 1</li><li>miss in set 1</li></ol><div class="why"><p>(PA ≫ 2) &amp; 3 = 3 → set 3. Tag = PA ≫ 4 = 0x2eb4. Set 3 holds 067f, 1226, 3696, 1b22 → miss.</p></div></div>
+<div class="quiz numeric text" data-id="F4" data-answer="58"><p class="q">F4 VA 0x533a. (VPN 0x0a isn't in the TLB, and the page table has 0x0a → 0x08 with P = 1.) Which byte does the cache return?</p><div class="why"><p>TLB miss, no fault. PA = 0x08 ≪ 11 | 0x33a = <strong>0x433a</strong>. Offset 10₂ = 2, set (0x433a ≫ 2) &amp; 3 = 2, tag 0x433. Set 2 has valid tag 0x0433 → hit. B2 = <strong>0x58</strong>.</p></div></div>
+<div class="quiz" data-id="F5" data-answer="3"><p class="q">F5 VA 0x0abc?</p><ol class="opts"><li>TLB hit, PPN 0x3f</li><li>TLB miss, PPN 0x3f</li><li>TLB hit, then fault</li><li>TLB miss, then fault</li></ol><div class="why"><p>VPN = 1. The TLB has VPN 0x01 → 0x3f, but <strong>valid = 0</strong>, so it's a miss. The page table has P = 0 → page fault. Never use an invalid TLB entry.</p></div></div>
+<div class="quiz" data-id="F6" data-answer="0"><p class="q">F6 Lab 10.2 layout (10 | 10 | 12). VA 0x00403abc: (L1 index, L2 index, offset)?</p><ol class="opts"><li>(1, 3, 0xabc)</li><li>(4, 3, 0xabc)</li><li>(1, 0x403, 0xabc)</li><li>(0, 0x403, 0xabc)</li></ol><div class="why"><p>0x00403abc ≫ 22 = 1. (≫ 12) = 0x403, &amp; 0x3ff = 3.</p></div></div>
+<div class="quiz" data-id="F7" data-answer="0,1,3"><p class="q">F7 Which <code>map_page</code> calls return −1? (pick all)</p><ol class="opts"><li>virt not page-aligned</li><li>virt already mapped</li><li>L1 entry not present</li><li>virt ≥ PADDR_OFFSET</li></ol><div class="why"><p>A missing L1 entry is not an error for map_page: it allocates a new L2 table. (For virt_to_phys, a missing entry <em>is</em> a fault.)</p></div></div>
+<p><strong>Drill.</strong> 2048-byte pages: VA → VPN and offset.</p>
+<div id="d-vpn"></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Ask me about anything that's unclear, and paste your score with the IDs you missed. Lessons 6 and 7 results too, if you have them. Next: the mock final (Dec 16), with its Unit 5 section weighted toward whatever you miss in §6.</p>
+<p class="muted">Read: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">OSTEP ch. 19, "Translation Lookaside Buffers"</a>, especially §19.1's worked VPN/offset split (about 15 min). It's the best single source for §6. Cheat sheets: <a href="../../reference/0003-cache-cheatsheet.html">caches</a> · <a href="../../reference/0004-filesystem-cheatsheet.html">file systems</a> · <a href="../../reference/0005-vm-cheatsheet.html">VM</a> · <a href="../../reference/0001-pipeline-hazards-cheatsheet.html">pipeline</a>. <a href="0007-unit4-and-pipeline-formulas.html">← Lesson 7</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/fs.js"></script>
+<script src="../../assets/fs2.js"></script>
+<script src="../../assets/minidrill.js"></script>
+<script src="../../assets/score.js"></script>
+<script>
+var ri = MiniDrill.ri, pk = MiniDrill.pk, hx = MiniDrill.hx;
+
+MiniDrill(document.getElementById('d-align'), function () {
+  var z = ri(0, 6), a = (ri(0x100, 0xfffff) | 1) * Math.pow(2, z), al = Math.pow(2, z);
+  return { q: 'Greatest alignment of 0x' + hx(a) + '?', answer: al, how: 'last hex digits …' + hx(a % 256) + ': lowest set bit = ' + al + '.' };
+});
+
+function sim(kind, seq) {
+  var c = [], f = {}, last = null, hits = 0, miss = 0;
+  seq.forEach(function (x) {
+    var i = c.indexOf(x);
+    if (i >= 0) {
+      hits++;
+      if (kind === 'LRU') { c.splice(i, 1); c.push(x); }
+      if (kind === 'LFU') f[x]++;
+    } else {
+      miss++;
+      if (kind === 'LFU') {
+        var e = c.indexOf(null); if (c.length < 4) { c.push(x); } else { if (e < 0) { var m = 1e9; c.forEach(function (y, j) { if (f[y] < m) { m = f[y]; e = j; } }); } c[e] = x; }
+        f[x] = 1;
+      } else if (kind === 'MRU') { if (c.length === 4) c[c.indexOf(last)] = x; else c.push(x); }
+      else { if (c.length === 4) c.shift(); c.push(x); }
+    }
+    last = x;
+  });
+  return { hits: hits, miss: miss };
+}
+MiniDrill(document.getElementById('d-repl'), function () {
+  var kind = pk(['LRU', 'MRU', 'LFU', 'FIFO']), L = 'ABCDEG', seq = [];
+  for (var i = 0; i < 14; i++) seq.push(L[ri(0, 5)]);
+  var r = sim(kind, seq), askMiss = kind === 'FIFO';
+  return { q: kind + ', 4 slots, empty at the start' + (kind === 'LFU' ? ' (ties → earliest slot; a re-loaded item restarts at count 1)' : '') + ': <code>' + seq.join(',') + '</code>. How many ' + (askMiss ? 'misses' : 'hits') + '?',
+    answer: askMiss ? r.miss : r.hits, how: r.hits + ' hits, ' + r.miss + ' misses.' };
+});
+
+MiniDrill(document.getElementById('d-vpn'), function () {
+  var va = ri(0, 0xffff), vpn = va >> 11, off = va & 0x7ff;
+  if (Math.random() < 0.5) return { q: 'VA 0x' + hx(va) + ' (16-bit VA, 2048-byte pages). VPN in hex?', answer: hx(vpn), hex: true, how: '0x' + hx(va) + ' ≫ 11 = 0x' + hx(vpn) + ' (offset 0x' + hx(off) + ').' };
+  return { q: 'VA 0x' + hx(va) + ' (16-bit VA, 2048-byte pages). Page offset in hex?', answer: hx(off), hex: true, how: '0x' + hx(va) + ' &amp; 0x7ff = 0x' + hx(off) + '.' };
+});
+</script>
+<script>
+(function () {
+  /* Max file size drill, Lab 8-Ind.9–12 format (KB). */
+  var ri = MiniDrill.ri, pk = MiniDrill.pk;
+  MiniDrill(document.getElementById('d-max'), function () {
+    var bs = pk([1024, 2048, 4096, 8192]), p = bs / 4, kb = bs / 1024, t = pk(['extent', 'flat', 'multi', 'hybrid']);
+    if (t === 'extent') { var e = ri(1000, 400000); return { q: bs + '-byte blocks, 4-byte addresses, a single extent of at most ' + e + ' blocks. Max size in KB?', answer: e * kb, how: e + ' × ' + kb + ' KB.' }; }
+    if (t === 'flat') { var n = ri(2, 3000); return { q: bs + '-byte blocks, 4-byte addresses, a flat index of at most ' + n + ' index blocks. Max size in KB?', answer: n * p * kb, how: n + ' × ' + p + ' pointers × ' + kb + ' KB.' }; }
+    if (t === 'multi') { var lv = ri(1, 3); return { q: bs + '-byte blocks, 4-byte addresses, multi-level index: 1 pointer in the metadata, at most ' + lv + ' level(s) of index blocks. Max size in KB?', answer: Math.pow(p, lv) * kb, how: p + '^' + lv + ' × ' + kb + ' KB.' }; }
+    var d = ri(4, 12), s = ri(1, 2), dd = ri(0, 1), tt = ri(0, 1);
+    var blocks = d + s * p + dd * p * p + tt * p * p * p;
+    return { q: bs + '-byte blocks, 4-byte addresses, hybrid: ' + d + ' direct, ' + s + ' indirect, ' + dd + ' double, ' + tt + ' triple. Max size in KB?', answer: blocks * kb, how: '(' + d + ' + ' + s + '·' + p + (dd ? ' + ' + p + '²' : '') + (tt ? ' + ' + p + '³' : '') + ') × ' + kb + ' KB.' };
+  });
+  Score.mount(document.getElementById('score'));
+})();
+</script>
+</body>
+</html>

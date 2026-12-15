@@ -124,3 +124,11 @@
 - Still missing (Units 1–3): I8.2+, I9.2, I14–I16, I18–I21, I23, P1–P7, P11–P22, R1, R3.1.
 - Lesson 4: 24/39 (G1 "01d" was right; grader fixed to accept leading zeros). Misses: hex carries, SEQ table, stack addresses, hidden %rsp, D6/D7. Record: learning-records/0004. Lesson 3 results not reported yet.
 - Built final/0005-cumulative-diagnostic.html (36 Qs, 5 units, sheets-only). Checked in node: 2002, 400, 4ff8, 5th quad (buffer 3 + saved rbp), 77, −10, 3 nops, 1.28, 4.55/11.11, tag 18, DM 5 misses, FA 15, 1.67, AMAT 12, c+2d 102, MSI M→I, 8.03, dup → 3, offset 35, 4,243,456, 3 reads, links 2, dir 4, fork 4, PA 57c, 2 levels, L1 36, 2^20, CoW, clock evicts c / d's bit 0.
+
+## 2026-12-15 — Labs L1–L10 pasted
+- Student pasted every lab statement plus their submitted code. Instruction: DON'T assume they completed any lab. PL lab scores are not evidence (same as the in-class sets).
+- Saved in LABS-L1-L10.md with my answers, checked in node (scratchpad labs.js): L6.8–11 = 10/12/10/13, icache 7/7/43, L8-Ind.3 1122, .4 565, write counts 10/5/7, L10.1 PA 0x32725 with a valid-0 cache miss. L5 (heapsort) and L8 were never submitted. L7 cache sim 15/21 (sumLFU1/4/7, sumRandom1/3/6 fail).
+- The L10.1 bit ranges in the paste are wrong (8/9 offset bits; 2048-byte pages → 11). They may be unsubmitted inputs, but it's a live misconception: the offset width comes from the page size.
+- UNCONFIRMED: L2.6 options, L3-Ind.7 rA/rB for ret, L4.7/4.8 dropdown wording, L6.14/6.15 (cache.h mask form).
+- Built final/0008-the-labs-replayed.html (43 Qs, 6 units, drills: alignment, replacement policy, max file size, VPN/offset). Checked: 14940, 1388, D1 3 hits (8b0 evicted by 2b4), 8.48, 190, 1.43, 3a7f80, E1 43, E2 22, E6 (9, 382), F2 2eb4e, F4 0x58, F6 (1, 3).
+- Still missing: see the bottom of LABS-L1-L10.md (P1–P7, P11–P22, I8.2+, I9.2, I14–I16, I18–I21, I23, slide 5.6, Quiz 1 recall, Quiz 5 per-question results, R1, R3.1, lab code for L1.10/L3/L4.9/L7).

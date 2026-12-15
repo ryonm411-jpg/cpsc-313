@@ -1,0 +1,454 @@
+## 00 Intro
+CPSC 313 final exam review. An audio lesson for the drive.
+
+The final is Friday, December eighteenth, in the testing center. You get one hundred and thirty minutes, it covers the whole course, and no unit gets extra weight. So this review goes through all five units in order, and it spends the most time on the traps that have cost you points before.
+
+Here is how to use it. You won't need paper. Now and then I'll ask you a question and then go quiet for a few seconds. Answer out loud in that gap. Then I'll give the answer. If you get one wrong, that's the useful part. Notice what you said and why.
+
+Every track is a separate file, so you can replay one unit on the way home. Eyes on the road. Let's start.
+
+## 01 Unit 1: Data representation and hex
+Track one. Representing data, and doing arithmetic in hex.
+
+Start with hex addition, because carries have cost you points before. Hex works exactly like decimal, except that you carry at sixteen instead of at ten. When a column adds up to sixteen or more, subtract sixteen, write down what's left, and carry one.
+
+Here's an example. Add ten to hex 1 F F 8. Ten in hex is the digit ay. Start in the last column: eight plus ten is eighteen. Eighteen minus sixteen is two, so write two and carry one. Next column: F is fifteen, plus the carry, is sixteen. Write zero, carry one. Next column: F plus one is sixteen again. Write zero, carry one. Last column: one plus one is two. The answer is hex 2 0 0 2.
+
+Your turn. What is hex 2 8 C plus nine?
+[pause 6]
+C is twelve. Twelve plus nine is twenty-one, which is sixteen plus five. Write five, carry one. Eight plus one is nine. The answer is hex 2 9 5.
+
+One more. What is hex F F ay plus ten?
+[pause 6]
+Ay plus ten is ten plus ten, which is twenty. Twenty minus sixteen is four: write four, carry one. F plus one: write zero, carry one. F plus one: write zero, carry one. Then the last one. The answer is hex 1 0 0 4.
+
+Now two's complement. In an n-bit number, the top bit is worth minus two to the n minus one. Everything else is positive as usual. For eight bits, the range is minus one twenty-eight up to plus one twenty-seven.
+
+There are two quick ways to read a negative byte. One: take the unsigned value and subtract two fifty-six. Two: flip all the bits, add one, and put a minus sign in front.
+
+Try it. What is hex F 6 as an eight-bit signed number?
+[pause 6]
+F 6 is two forty-six. Two forty-six minus two fifty-six is minus ten.
+
+Sign extension: to widen a signed number, copy the sign bit into all the new bits. So minus ten as a sixteen-bit number is hex F F F 6. For an unsigned number you fill with zeros instead.
+
+Overflow. If you add two positive numbers and get a negative, that's signed overflow. Two negatives giving a positive is also overflow. A positive plus a negative can never overflow.
+
+Little endian. Y86 and x86 both store the least significant byte at the lowest address. Picture storing the eight-byte number hex 1 1 2 2 3 3 4 4 5 5 6 6 7 7 8 8 at address hex 1 0 0.
+
+Question. Which byte is at address hex 1 0 1?
+[pause 5]
+Hex 7 7. The lowest address gets the low byte, 8 8. The next address gets 7 7, and so on up, until 1 1 sits at address hex 1 0 7. Bytes are reversed in memory. The bits inside each byte are not.
+
+Last idea for this track: powers of two you should just know. Two to the ten is one K, about a thousand. Two to the twenty is one meg. Two to the thirty is one gig. So two to the thirty-two is four gig, and two to the twenty-two is four meg, about four point two million. If a question asks how many bytes, pages, or entries there are, break the exponent into tens plus whatever is left over.
+
+## 02 Unit 1: The y86 instruction set and the stack
+Track two. Y86 instructions, condition codes, and the stack.
+
+Instruction lengths. Learn these, because every "address of the next instruction" question depends on them.
+One byte: halt, nop, and ret.
+Two bytes: register to register move, the conditional moves, all the arithmetic operations, push, and pop. They're two bytes because they have an opcode byte and a register byte.
+Nine bytes: jumps and call. That's an opcode byte plus an eight-byte destination.
+Ten bytes: irmovq, rmmovq, and mrmovq. That's an opcode, a register byte, and an eight-byte constant.
+
+Quick check. A call instruction is at address hex 1 F F. What return address does it push?
+[pause 6]
+Call is nine bytes. Hex 1 F F plus nine: F plus nine is twenty-four, which is sixteen plus eight. Write eight, carry one. Next, F plus one is sixteen: write zero, carry one. Then one plus one is two. The answer is hex 2 0 8. The return address is always the address of the instruction right after the call.
+
+Condition codes. There are three of them: zero flag, sign flag, and overflow flag. Only the arithmetic and logical operations set them: add, subtract, and, xor, and in this course multiply, divide, and mod too. Moves, push, pop, call, ret, and jumps never touch the condition codes. And and xor always clear the overflow flag, because a logical operation can't overflow.
+
+Watch the subtraction order. "subq R A, R B" computes R B minus R A and puts the result in R B. It's the second register minus the first.
+
+Question. You put five in R A X and three in R B X, then run subq R A X, R B X. Which flags are set?
+[pause 6]
+R B X becomes three minus five, which is minus two. It's negative, so the sign flag is set. It isn't zero, so the zero flag is clear. There's no overflow. Only the sign flag. If you thought "five minus three", you had the operands backwards.
+
+Jump conditions. "Less than" means the sign flag xor the overflow flag. "Less or equal" adds "or zero flag". "Greater than" is the opposite of less or equal. Jump "not equal" just means the zero flag is clear.
+
+Now the stack. This has come up several times, so slow down here.
+
+The stack grows down, toward smaller addresses. R S P points at the current top, the last value pushed.
+Push: first subtract eight from R S P, then write the value at the new R S P.
+Pop: read the value at the current R S P, then add eight.
+Call: push the return address, then jump. So call is really a push of the address of the next instruction.
+Ret: pop that address into the program counter.
+
+Here is the trap. Suppose R S P is hex 5 0 0 0, and a call instruction sits at address hex 4 0. The question asks: at what address does the call store the return address? Answer before I do.
+[pause 6]
+The answer is hex 4 F F 8, which is R S P minus eight. The value stored there is hex 4 9, the call's address plus nine. "Where" means the stack address. "What" means the code address. Read which one the question asks for.
+
+The stack frame. A function usually starts with push R B P, then copies R S P into R B P. After that:
+R B P points at the saved old R B P.
+R B P plus eight holds the return address.
+Locals sit below R B P: the first one at R B P minus 8, then minus hex 1 0, minus hex 1 8, minus hex 2 0. Each step is eight bytes, so the offsets are hex multiples of eight. Hex 1 6 is NOT a multiple of eight. If you get an offset like that, something has gone wrong.
+
+A buffer overflow question. A function pushes R B P, then moves R S P down by hex 1 8 to make a buffer. An unchecked copy writes eight-byte words into the buffer, going upward. Which word overwrites the return address?
+[pause 8]
+Hex 1 8 is twenty-four bytes, which is three words of buffer. The fourth word lands on the saved R B P. The fifth word hits the return address. Draw the slots from the buffer upward: buffer, buffer, buffer, saved base pointer, return address.
+
+Hidden registers. Push, pop, call, and ret all read and write R S P, even though R S P doesn't appear in the instruction. Ret and call also change the program counter. Keep this in mind for the pipeline hazards later: an instruction after a pop that uses R S P depends on that pop.
+
+## 03 Unit 1: SEQ, the stages of execution
+Track three. The sequential processor, SEQ, and its six stages.
+
+The stages are fetch, decode, execute, memory, write-back, and PC update.
+
+Fetch reads the instruction bytes. It produces icode, ifun, the register fields R A and R B, the constant val C, and val P, which is the address of the next instruction.
+Decode reads up to two registers: val A and val B.
+Execute uses the ALU to produce val E. It also sets the condition codes for arithmetic operations, and it decides whether a jump or conditional move happens.
+Memory reads or writes data memory. A read produces val M.
+Write-back writes up to two registers. One gets val E, through the port called dest E. The other gets val M, through the port called dest M.
+PC update chooses the next PC.
+
+Now the table you missed on Lesson four. Let's say it out loud.
+
+Which instructions read data memory? I'm not counting the instruction fetch.
+[pause 6]
+mrmovq, pop, and ret. mrmovq loads a value. Pop loads the top of the stack. Ret loads the return address.
+
+Which instructions write data memory?
+[pause 6]
+rmmovq, push, and call. Call writes the return address, which is val P.
+
+What value does call write to memory?
+[pause 4]
+Val P, the return address. rmmovq and push write val A instead.
+
+Which address does each one use? Push and call write at the NEW top of the stack, which is val E, the old R S P minus eight. Pop and ret read at the OLD top, which is val A, the old R S P. The pop just adds eight in the ALU at the same time. rmmovq and mrmovq use val E, the base register plus the displacement.
+
+Pop R B X. Which registers get written, and from where?
+[pause 6]
+Two registers. R S P gets val E, the old value plus eight, through dest E. R B X gets val M, the value loaded from memory, through dest M. A pop writes two registers. That's why "pop R S P" is such a strange case.
+
+What does the next PC come from?
+Call: val C, the destination.
+Jump: val C if the jump is taken, otherwise val P.
+Ret: val M, the address it just read from the stack.
+Everything else: val P.
+
+Conditional moves. If the condition is false, dest E becomes "none", so nothing gets written. That's why the dest E logic needs the condition as an input.
+
+irmovq puts val C plus zero through the ALU. Register to register move puts val A plus zero through the ALU. The ALU always runs. Sometimes it just adds zero.
+
+Designing a new instruction. If a question asks whether some new instruction fits SEQ, check the budget. One instruction gets at most two register reads, one ALU operation, one memory access, and two register writes. If it needs two memory accesses, or two separate ALU results, it doesn't fit.
+
+## 04 Unit 2: Pipelining
+Track four. Pipelining.
+
+First, latency and throughput. Say there are k stages and a register delay r.
+For SEQ, the cycle time is the sum of all the stage delays plus r. The latency is that same number. Throughput is one over it. With delays in picoseconds, throughput in billions of instructions per second is one thousand divided by the cycle time.
+For the pipeline, the cycle time is the slowest stage plus r. Latency is k times that cycle time. Throughput is one thousand divided by the cycle.
+
+Try it. Stage delays of sixty, forty-five, eighty, and fifty picoseconds, with a register delay of ten. What is the pipelined cycle time, and the latency?
+[pause 8]
+The slowest stage is eighty, plus ten is ninety picoseconds. That's the cycle. The latency is four times ninety, which is three sixty. That's LONGER than SEQ's latency, which is two thirty-five plus ten, or two forty-five. Pipelining makes each instruction take longer. It wins on throughput: one thousand over ninety is about eleven, compared to about four for SEQ.
+
+On the course's true or false wording: "SEQ takes one cycle per instruction" is always true by definition. But "a deeper pipeline gives a shorter cycle" is only "likely", not "always". The register delay gets paid again at every stage.
+
+Hazards. A data hazard happens when an instruction needs a register that an earlier instruction hasn't finished writing yet. A control hazard happens when you don't know the next PC yet: after a jump, and after a ret.
+
+Without forwarding, the rule is distance. Distance one means the very next instruction. A reader needs a distance of four or more from the writer. So the number of stalls or nops needed is four minus the distance. That gives three at distance one, two at distance two, one at distance three, and none at distance four or more.
+
+Question. No forwarding. A pop R B X is followed immediately by rrmovq R S P, R A X. How many nops do you need between them?
+[pause 6]
+Three. The pop writes R S P, even though R S P isn't written in the instruction. They're adjacent, so the distance is one, and four minus one is three. Watch for the hidden R S P.
+
+A write after a read, where a later instruction overwrites a register that an earlier one reads, is NOT a hazard in this pipeline.
+
+With forwarding, almost every data hazard goes away. Values get passed straight from later stages back to decode. Priority goes to the closest one: e val E first, then m val M, then M val E, then W val M, then W val E. The nearest, newest value wins.
+
+The one case forwarding can't fix is load-use. A load like mrmovq or pop gets its value only at the end of the memory stage. If the very next instruction needs that value, you get one stall, and then it forwards from m val M.
+
+Question. With full forwarding, an add writes R B X, and the very next instruction reads R B X. Where does it get the value, and how many stalls?
+[pause 6]
+From e val E, with zero stalls. The add's result comes out of execute in the same cycle.
+
+And if it's an mrmovq into R A X, followed immediately by an add that uses R A X?
+[pause 5]
+One stall. Then it forwards from m val M.
+
+Control hazards. Ret costs three bubbles, because the return address only comes out of memory. A mispredicted jump costs two bubbles: the two wrong instructions that were fetched get squashed. The standard y86 pipeline predicts that every jump is taken. Another strategy is "backward taken, forward not taken", which suits loops, because a jump back to the top of a loop is usually taken.
+
+Counting total cycles: instructions, plus bubbles, plus four. The four is the time for the last instruction to drain through the other stages. Leaving out the plus four has cost you points before.
+
+CPI, cycles per instruction. Total cycles divided by instructions. Fifty instructions with ten bubbles gives fifty plus ten plus four, which is sixty-four. Sixty-four over fifty is one point two eight.
+
+Also remember to count halt as an instruction. And when you count across a call and return, count every instruction that actually executes, including the ones inside the function.
+
+Reordering instructions. You can sometimes remove stalls by moving an independent instruction into the gap between a writer and its reader, without changing what the program computes.
+
+## 05 Unit 3: Caches
+Track five. The memory hierarchy and caches.
+
+Why caches work: locality. Temporal locality means that if you used something, you'll probably use it again soon. Spatial locality means that if you used one address, you'll probably use the ones next to it soon. That's why caches bring in whole lines, or blocks, rather than single bytes.
+
+Splitting an address. Every address breaks into three parts: tag, index, and offset, from the top bits down.
+Offset bits: log base two of the line size.
+Index bits: log base two of the number of sets.
+Tag: everything else.
+Number of sets: the total cache size, divided by the line size, divided by the associativity.
+
+Try this one. Thirty-two-bit addresses. A sixty-four kilobyte cache, four-way set associative, with sixty-four-byte lines. How many tag bits?
+[pause 10]
+Sixty-four K divided by sixty-four bytes is one thousand twenty-four lines. Divide by four ways to get two fifty-six sets, which is eight index bits. Sixty-four-byte lines give six offset bits. Thirty-two minus eight minus six is eighteen tag bits.
+
+Mapping. In a direct-mapped cache, each block goes to exactly one line: the block number mod the number of lines. To get the block number, divide the address by the line size. In a set-associative cache, a block can go into any line in its set. In a fully associative cache, it can go anywhere.
+
+Conflict misses happen in direct-mapped caches when two blocks keep evicting each other from the same line. For example, with four lines of sixteen bytes, address zero and address hex 4 0 both map to line zero. Hex 4 0 is sixty-four, block four, and four mod four is zero. Alternate between them and every access misses.
+
+Replacement. LRU throws out the least recently used line. There's a classic trap: loop over more blocks than the cache holds, with LRU, and EVERY access misses. Five blocks in a four-line fully associative cache, read front to back three times, gives fifteen misses out of fifteen accesses. By the time you come back to a block, LRU has just evicted it.
+
+The three kinds of misses. Cold, or compulsory: the first touch. Capacity: the working set is bigger than the cache. Conflict: the blocks fit overall, but too many map to the same set.
+
+Writes. Write-through sends every write to memory straight away. Write-back only marks the line dirty, and writes it to memory when the line is evicted.
+On a write miss, write-allocate brings the line into the cache first. No-write-allocate just writes straight to memory.
+Write-back usually goes with write-allocate.
+
+Question. A write-back, write-allocate cache. A cache access costs two, and a memory access costs fifty. A write misses, and the victim line is dirty. What's the total cost?
+[pause 8]
+Write the dirty victim back: fifty. Fetch the new line: fifty. Do the write in the cache: two. That's one hundred and two.
+
+Average memory access time is the hit time plus the miss rate times the miss penalty. You always pay the hit time. A two-cycle hit, a ten percent miss rate, and a hundred-cycle penalty gives two plus ten, which is twelve.
+
+Amdahl's law. If a fraction f of the run time is sped up by a factor s, the overall speedup is one over the quantity one minus f, plus f over s.
+
+Question. Sixty percent of the run time gets three times faster. What's the overall speedup?
+[pause 8]
+One minus point six is point four. Point six over three is point two. Add them to get point six. One over point six is one point six seven. Even an infinite speedup of that part only gets you one over point four, which is two and a half. The part you didn't speed up sets the limit.
+
+Stride. Walking through an array, the miss rate is about the stride divided by the line size, capped at one. With eight-byte elements and sixty-four-byte lines, a stride of one element misses once every eight accesses. Once the stride is a whole line or more, every access misses. This is why loop order matters for two-dimensional arrays in C. C stores them row by row, so the inner loop should walk along a row.
+
+Coherence, with MESI. The states are Modified, Exclusive, Shared, and Invalid.
+Modified: only this core has the line, and it's dirty.
+Exclusive: only this core has it, and it's clean.
+Shared: other cores may have it too, and it's clean.
+Invalid: not usable.
+Writing to a line in Exclusive goes to Modified silently, with no bus message. That's the whole point of the Exclusive state.
+Writing to a line in Shared has to broadcast an invalidate first. Then it goes to Modified, and every other copy becomes Invalid.
+When another core reads a line this core holds in Modified, this core supplies or writes back the data. In standard MESI it drops to Shared. Careful here. On the course's own M S I diagram from slide three point seven, a remote read takes Modified to Invalid. Use whichever diagram the exam gives you.
+
+## 06 Unit 4: Disks and file systems
+Track six. Disks and file systems. You scored zero on this unit in Lesson two, so it gets a longer track.
+
+Disk access time. Reading one random sector costs three things added together. First the seek, which moves the arm to the right track. Then the rotational delay, which is half a rotation on average. Then the transfer, one sector passing under the head.
+One rotation in milliseconds is sixty thousand divided by the RPM. The transfer time is one rotation divided by the number of sectors per track.
+
+Try this. Seventy-two hundred RPM, a four-millisecond average seek, and one hundred sectors per track. How long does it take to read one random sector?
+[pause 12]
+Sixty thousand over seventy-two hundred is eight point three three milliseconds per rotation. Half of that is four point one seven. The transfer is eight point three three over a hundred, which is point zero eight three. Add the four of seek. The total is eight point two five milliseconds. Last time you answered only the point zero eight three, the transfer. Remember the seek and the half turn. One more caution: the crowd-sourced sheet has a disk formula that leaves out the seek. Use the one that includes it.
+
+Inodes. Every file has an inode. It holds the metadata: size, owner, permissions, timestamps, the link count, and pointers to the data blocks. The inode does NOT hold the file's name. Names live in directories.
+
+A directory is just a file whose contents are a list of entries. Each entry maps a name to an inode number.
+
+In ext2, a directory entry has the inode number in four bytes, the record length in two bytes, the name length in one byte, the file type in one byte, and then the name. That's eight bytes of header plus the name. The record length gets rounded up to a multiple of four. A five-letter name takes eight plus five, which is thirteen, rounded up to sixteen. This alignment showed up on Quiz five, so it may well come back.
+
+Link counts. This is the one you got wrong in Lesson two. An inode's link count is the number of directory entries, the number of names, that point to it.
+A hard link adds a new name for the same inode, so the count goes up by one.
+Deleting a file with r m removes one name, so the count goes down by one. The data is only freed when the count reaches zero and no process still has the file open.
+A symbolic link is a NEW inode whose contents are a path, written out as text. It does not change the target's link count. The crowd sheet says otherwise, and the crowd sheet is wrong.
+
+Question. A file starts with a link count of one. You make a hard link to it, then a second hard link, then a symbolic link, then you r m the original name. What's the link count?
+[pause 8]
+One, then two, then three. The symlink adds nothing. The r m takes away one. The answer is two.
+
+And now, if you follow that symbolic link, what happens?
+[pause 5]
+It fails. The symlink stores the path of the original name, and that name is gone. The file still exists under the other two names, but the symlink is dangling.
+
+Directories and link counts. A new directory starts at two: its name in the parent, plus its own dot entry. Every subdirectory inside it adds one more, through that subdirectory's dot dot. So a directory with three subdirectories has a link count of five.
+
+Ext2 layout. The disk is split into block groups. Each group has a copy of the superblock, the group descriptors, a block bitmap, an inode bitmap, an inode table, and then the data blocks. The bitmaps track which blocks and which inodes are free.
+
+The block pointers in an inode. Ext2 has twelve direct pointers, then one single indirect, one double indirect, and one triple indirect. An indirect block is just a block full of pointers. With four-byte pointers, one block holds the block size divided by four pointers. For one-kilobyte blocks, that's two fifty-six.
+
+Question. One-kilobyte blocks and four-byte pointers. How many data blocks can a file reach using only the direct pointers and the single indirect pointer?
+[pause 8]
+Twelve plus two fifty-six, which is two sixty-eight blocks, or two hundred and sixty-eight kilobytes. The double indirect adds two fifty-six squared on top of that.
+
+Other ways to index a file, from the decision-space slides. Contiguous allocation or extents: fast and simple, but the file is hard to grow. Linked allocation, like FAT: easy to grow, but random access is slow, because you have to follow the chain. Indexed allocation, like inodes: good random access, but it costs space for the index.
+
+Now file descriptors. This one has come up three times, so it gets the most time.
+
+There are three levels. Each process has a file descriptor table. A file descriptor is just an index into it. Each slot points to an open file table entry, and that entry holds the current OFFSET, the access mode, and a reference count. The open file entry points to the inode.
+
+The rule:
+Every call to open creates a brand new open file entry, which has its own offset. That's true even for the same file, and even in the same process.
+Fork copies the file descriptor table, but the child's descriptors point to the SAME open file entries. So parent and child SHARE the offset.
+Dup and dup two copy a descriptor, and both point to the same entry. Shared offset again.
+
+The quick test: count the calls to open. One open means one offset, however many descriptors or processes are using it.
+
+Question. Open returns descriptor three. Then dup of three returns four. You read ten bytes from three, then twenty bytes from four. What's descriptor three's offset now?
+[pause 6]
+Thirty. There was one open, so there's one offset. Ten plus twenty.
+
+Question. Processes A and B each call open on the same file themselves. A reads a hundred bytes. Then B reads forty. What is B's offset?
+[pause 6]
+Forty. There were two opens, so there are two separate offsets. What A does doesn't move B's.
+
+Question. A parent opens a five-hundred-byte file and then forks. The child seeks to the end of the file and exits. Then the parent reads a hundred bytes. What does read return?
+[pause 8]
+Zero. Fork means the offset is shared. The child moved it to the end, five hundred. The parent's read starts at the end of the file, and zero means end of file.
+
+Return values to know. Read returns the number of bytes actually read. That can be fewer than you asked for, it's zero at end of file, and it's minus one on an error. Write returns the number of bytes written. Open returns the lowest descriptor number that's free. That's why closing descriptor one and then opening a file sends standard output into that file. Dup two of old and new makes new point at old's entry, closing new first if it was open.
+
+Pipes. The pipe call gives you two descriptors. Index zero is the read end, and index one is the write end. A read on an empty pipe blocks while any write end is still open anywhere. It returns zero only when every write end is closed. That's why a child that forgets to close its copy of the write end can hang forever waiting on its own pipe.
+
+Exec replaces the program, but it keeps the open file descriptors. That's how a shell sets up redirection: fork, rearrange the descriptors with dup two in the child, then exec.
+
+## 07 Unit 5: Virtual memory
+Track seven. Virtual memory. You also scored zero here in Lesson two, so slow and steady.
+
+Why virtual memory? Isolation. Each process gets its own address space, so it can't read or write another process's memory. It also lets memory be bigger than RAM, and lets pages be shared.
+
+Supervisor mode. The CPU has a mode bit. Only the kernel, in supervisor mode, can run privileged instructions, like changing the page table base register, which is C R 3 on x86. User code enters the kernel through system calls, traps, and faults. Each page table entry has a user or supervisor bit. A user access to a supervisor page faults no matter what the read, write, and execute bits say. Check the mode first, then the permissions.
+
+Splitting a virtual address. The offset bits are log base two of the page size. The virtual page number, the VPN, is all the bits above that. The offset never changes during translation. Translation swaps the VPN for a physical page number, the PPN, and glues the same offset back on.
+
+Two traps from Lesson one.
+First, if the page size isn't a power of sixteen, the offset isn't a whole number of hex digits. Eight-byte pages have a three-bit offset. So divide instead. The VPN is the address divided by the page size, the offset is the remainder, and the physical address is the PPN times the page size, plus the offset.
+Second, pad the physical address to its full width. A thirty-two-bit physical address is eight hex digits, and leading zeros count.
+
+Question. Four-kilobyte pages. How many offset bits, and how many hex digits is that?
+[pause 5]
+Twelve bits, which is exactly three hex digits. That's the easy case: the last three hex digits are the offset.
+
+Page table size for a single-level table. The number of entries is two to the number of VPN bits. The table's size is that times the size of one entry. That gets huge, and that's why we use multi-level tables.
+
+Multi-level tables. Each table fits in exactly one page. So the entries per table are the page size divided by the entry size. For four-kilobyte pages and eight-byte entries, that's five twelve, which is nine bits of index per level.
+
+x86-sixty-four. Forty-eight-bit virtual addresses. Four levels of nine bits each, plus a twelve-bit offset. Nine times four is thirty-six, plus twelve is forty-eight.
+
+And here is the one you had backwards. Level ONE is at the TOP. C R 3 points to the level one table. Level one uses the highest bits, forty-seven down to thirty-nine. Then level two, then level three, and level four is the leaf, which holds the physical page number. Level four uses bits twenty down to twelve, just above the offset. Say it with me: level one is first, level one is at the top. When you split the address into four nine-bit groups after the offset, the group on the LEFT is level one.
+
+Question. Which level's index is just above the twelve offset bits?
+[pause 4]
+Level four, the leaf. Level one is the highest nine bits.
+
+The x86-sixty-four page table entry is sixty-four bits. Bit sixty-three is execute disable. Bits sixty-two down to fifty-two are eleven unused bits. Bits fifty-one down to twelve are the physical page number, forty bits. Bits eleven down to zero are flags: present, read or write, user or supervisor, accessed, dirty, and others. Forty bits of PPN plus twelve bits of offset gives a fifty-two-bit physical address.
+
+Question. How many bits of an x86-sixty-four page table entry are unused?
+[pause 4]
+Eleven, bits fifty-two through sixty-two. Sixteen is a different number: the unused top bits of the virtual address.
+
+How many physical pages can an entry name? The PPN bits are the entry size in bits, minus the bits already taken. If the PPN is allowed to overlap the offset positions, only the metadata is taken. If it can't overlap, x86 style, the low offset-width bits are reserved for the metadata. Then you subtract the offset bits.
+
+Question. Four-byte entries, six bits of metadata, one-kilobyte pages, and no overlap allowed. How many physical pages?
+[pause 10]
+Thirty-two bits. One kilobyte is a ten-bit offset, so ten bits are reserved. Thirty-two minus ten is twenty-two. Two to the twenty-two is about four point two million. If overlap were allowed, it would be thirty-two minus six, which is twenty-six, so two to the twenty-six.
+
+The TLB. The translation lookaside buffer is a small, fast cache of VPN to PPN translations, along with their permission bits. On a TLB hit you skip the page table walk entirely. On a TLB miss, the hardware walks the page table. A TLB miss is NOT a page fault. A page fault happens only when the page table entry says the page isn't present, or the access isn't allowed. On the course answer key, the thing that does the VPN to PPN mapping in hardware was the TLB alone.
+
+Page faults. If the page isn't present, the OS picks a frame, evicting a page if it has to, loads the page from disk, updates the entry, and restarts the instruction. If the access breaks a permission, like a write to a read-only page, or a user touching a supervisor page, the process gets a segmentation fault instead.
+
+Page replacement with the clock algorithm. True LRU would need a timestamp on every access. So the hardware just sets a use bit, also called the accessed bit, on each access. The frames sit in a circle, with a hand pointing at one.
+On a hit: set the page's use bit to one. The hand does NOT move.
+On a miss: look at the frame under the hand. If its use bit is one, clear it to zero. That's its second chance. Move the hand on, and repeat. If its use bit is zero, evict that page, load the new one there with a use bit of one.
+
+Here is your known mistake. On the way to the victim, the hand CLEARS every use bit it passes. Don't skip that. If every bit is one, the hand clears all of them, comes all the way around, and evicts the page where it started. For that one eviction, it acts like FIFO.
+
+Question. Four frames. Frame zero holds page ay one, use one. Frame one holds b two, use zero. Frame two holds c three, use one. Frame three holds d four, use zero. The hand is at frame two. A new page, e five, is referenced. What gets evicted?
+[pause 10]
+Frame two has use one. Clear it and move on. Frame three has use zero. Evict d four and load e five there, with use one.
+
+The two-handed clock adds dirty bits. A write sets both the use bit and the dirty bit. On each miss, the WRITE hand moves first. It finds the next dirty page, writes it back, and clears its dirty bit. It leaves the use bit ALONE, because writing a page back doesn't mean anyone used it. Then the replacement hand runs the ordinary clock. You missed that the write hand doesn't touch the use bit, so say it to yourself once: the write hand cleans, but it doesn't clear use bits.
+
+## 08 Rapid-fire recap
+Track eight. A rapid-fire recap of the biggest traps. Try to answer each one before I do.
+
+Hex F F ay plus ten?
+[pause 4]
+Hex 1 0 0 4. Carry at sixteen.
+
+Where does call store the return address, if R S P is hex 5 0 0 0?
+[pause 4]
+Hex 4 F F 8. R S P minus eight.
+
+Which instructions read data memory?
+[pause 4]
+mrmovq, pop, and ret.
+
+What does call write to memory?
+[pause 3]
+Val P.
+
+Pop writes which registers?
+[pause 3]
+Two. R S P from val E, and the destination register from val M.
+
+Pipeline cycles?
+[pause 3]
+Instructions plus bubbles plus four.
+
+Load-use with forwarding?
+[pause 3]
+One stall.
+
+Ret?
+[pause 3]
+Three bubbles.
+
+A mispredicted jump?
+[pause 3]
+Two bubbles.
+
+No forwarding, adjacent dependent instructions?
+[pause 3]
+Three. That's four minus the distance.
+
+Cache tag bits?
+[pause 3]
+Address bits, minus index bits, minus offset bits. The sets are size over line size over ways.
+
+Looping over more blocks than an LRU cache holds?
+[pause 3]
+Every access misses.
+
+Amdahl's law?
+[pause 3]
+One over the quantity one minus f, plus f over s.
+
+Disk time for one sector?
+[pause 3]
+Seek, plus half a rotation, plus one sector's transfer.
+
+Does a symbolic link change the link count?
+[pause 3]
+No. Only hard links and r m do.
+
+A new directory's link count?
+[pause 3]
+Two, plus one for each subdirectory.
+
+Fork, then the child moves the offset. Does the parent see it?
+[pause 3]
+Yes. Fork and dup share the offset. Only a new open gets its own.
+
+When does read on a pipe return zero?
+[pause 3]
+When every write end is closed, everywhere.
+
+Which x86 level uses the top nine bits?
+[pause 3]
+Level one. C R 3 points to it.
+
+Bits in an x86-sixty-four physical page number?
+[pause 3]
+Forty.
+
+The clock hand passes a page with use one. What happens?
+[pause 3]
+Clear it to zero and keep going.
+
+The write hand cleans a page. What happens to its use bit?
+[pause 3]
+Nothing. It's left alone.
+
+A TLB miss. Is it a page fault?
+[pause 3]
+No. It's just a page table walk.
+
+That's the whole course. On exam day: read what each question asks for, where versus what, and which level. Write your steps down on scratch paper, because most of your past misses were skipped steps, not concepts you didn't know. And answer every question, even when you have to guess.
+
+Good luck on Friday. Drive safe.
