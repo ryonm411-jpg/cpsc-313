@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Hardest Quiz Questions (Tutorials 10–11)</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 10</div>
+  <h1>The Hardest Quiz Questions</h1>
+  <p class="subtitle">Tutorial 11 was "the hardest quiz question from every quiz", and Tutorial 10 covered traps and isolation. Both come with official solutions, so this is the closest guide we have to the final's style. Each section gives the official rule first, then new-number versions. About 30 minutes. Do it before the mock if you can, or straight after it.</p>
+</header>
+
+<section data-topic="U5 · traps (T10)">
+<h2>1 · Does it trap? Always, sometimes, never</h2>
+<p class="callout"><span class="label">Rule (T10 key)</span><strong>Always</strong>: system calls (open, close, stat, getpid, dup2, kill…), divide by zero, executing data on the stack, writing to a read-only page, writing to <strong>stderr</strong> (unbuffered, so every write is a syscall).<br><strong>Sometimes</strong>: buffered library calls such as <code>printf</code> and <code>fwrite</code>. They call write() only when the buffer is flushed.<br><strong>Never</strong>: setting the overflow flag, an unrepresentable value (overflow), a pipeline stall. None of these needs privilege.</p>
+<p>For a user process, how often does each of these directly cause a trap?</p>
+<div class="quiz" data-id="T1" data-answer="0"><p class="q">T1 <code>getpid()</code></p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>A system call, so it traps every time.</p></div></div>
+<div class="quiz" data-id="T2" data-answer="1"><p class="q">T2 <code>fprintf(stdout, …)</code></p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>stdout is buffered, so it traps only when the buffer is flushed.</p></div></div>
+<div class="quiz" data-id="T3" data-answer="0"><p class="q">T3 <code>fprintf(stderr, …)</code></p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>stderr is unbuffered, so every call writes.</p></div></div>
+<div class="quiz" data-id="T4" data-answer="2"><p class="q">T4 An <code>addq</code> that overflows</p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>It just sets OF. No privilege is needed.</p></div></div>
+<div class="quiz" data-id="T5" data-answer="0"><p class="q">T5 An integer divide by zero</p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>An exception, which the OS must handle.</p></div></div>
+<div class="quiz" data-id="T6" data-answer="0"><p class="q">T6 Jumping into a buffer on the stack and executing it</p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>The stack pages aren't executable (XD), so this is a translation fault, which the OS handles.</p></div></div>
+<div class="quiz" data-id="T7" data-answer="2"><p class="q">T7 A load-use stall in the pipeline</p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>That's all hardware.</p></div></div>
+<div class="quiz" data-id="T8" data-answer="1"><p class="q">T8 <code>malloc(16)</code></p><ol class="opts"><li>always</li><li>sometimes</li><li>never</li></ol><div class="why"><p>The same reasoning as printf: malloc asks the OS for more heap (brk/mmap) only when its free pool runs out. (By analogy with the key, not a key itself.)</p></div></div>
+</section>
+
+<section data-topic="U5 · supervisor + isolation (T10)">
+<h2>2 · Supervisor-only, and what fork really shares</h2>
+<p class="callout"><span class="label">Rule (T10 key)</span><strong>Supervisor only</strong>: changing the trap/interrupt table, talking to hardware devices directly, scheduling or dispatching a process after an interrupt. <strong>User mode is fine</strong>: causing a trap, changing %rsp, invalidating something in the cache, reading an FPU register.<br>After fork, locals, globals and malloc'd memory are <strong>copies</strong>, so later changes aren't seen by the other process. Only a <code>mmap(… MAP_SHARED …)</code> region created <strong>before</strong> the fork is shared. Mapped after the fork, each process gets its own.</p>
+<div class="quiz" data-id="V1" data-answer="1,3"><p class="q">V1 Which need supervisor mode? (pick all)</p><ol class="opts"><li>changing %rsp</li><li>editing the trap table</li><li>executing a syscall</li><li>reading a disk controller</li></ol><div class="why"><p>The trap table and devices are kernel-only. Executing a syscall instruction is <em>how</em> user code gets into the kernel.</p></div></div>
+<div class="quiz" data-id="V2" data-answer="2"><p class="q">V2 The parent forks, then changes a global, a local, a malloc'd int and an int in a <code>MAP_SHARED</code> region mapped before the fork. How many of the four changes does the child see?</p><ol class="opts"><li>0</li><li>4</li><li>1</li><li>3</li></ol><div class="why"><p>Only the shared mapping. Everything else was copied (copy-on-write) at the fork.</p></div></div>
+<div class="quiz" data-id="V3" data-answer="0"><p class="q">V3 The <code>mmap(MAP_SHARED)</code> call is moved to just after the fork, in both processes. Does the child still see the parent's change?</p><ol class="opts"><li>No: two separate mappings</li><li>Yes: MAP_SHARED is shared</li><li>Yes: the fork copies the mapping</li><li>Only if mmap returns one address</li></ol><div class="why"><p>Each process maps its own anonymous region, so there's nothing in common between them (T10 Q7).</p></div></div>
+</section>
+
+<section data-topic="U1 · stack smash (T11)">
+<h2>3 · Stack smash: count the slots</h2>
+<p class="callout"><span class="label">Rule (T11 key)</span>Draw the stack with low addresses at the top. A negative index into <code>array</code> walks <em>up</em>, toward lower addresses, one 8-byte slot at a time. Count every slot between <code>array[0]</code> and the target return address, <em>including</em> the target. Original: RA(evil_helper) −1, saved rbp −2, scratch[3…0] −3…−6, RA(arrayinit) <strong>−7</strong>.</p>
+<pre><code>low   saved rbp
+      RA from arrayinit     ← target
+      scratch[0]
+      scratch[1]
+      saved rbp
+      RA from evil_helper
+high  array[0]  array[1] …</code></pre>
+<div class="quiz numeric" data-id="X1" data-answer="-5"><p class="q">X1 The same layout, but <code>scratch</code> has 2 entries (as drawn above). <code>start</code> = ?</p><div class="why"><p>−1 RA(evil_helper), −2 saved rbp, −3 scratch[1], −4 scratch[0], <strong>−5</strong> RA(arrayinit). In general: −(scratch entries + 3).</p></div></div>
+<div class="quiz numeric" data-id="X2" data-answer="-9"><p class="q">X2 scratch has 6 entries. <code>start</code> = ?</p><div class="why"><p>−(6 + 3) = <strong>−9</strong>.</p></div></div>
+<div class="quiz" data-id="X3" data-answer="2"><p class="q">X3 <code>val</code> is set to the address of <code>evilfun</code>'s first instruction. When does control jump there?</p><ol class="opts"><li>immediately, at the write</li><li>when evil_helper returns</li><li>when arrayinit returns</li><li>when main returns</li></ol><div class="why"><p>An overwritten return address is used only when <em>that</em> function executes its ret.</p></div></div>
+</section>
+
+<section data-topic="U3 · triangle loop (T11 = Quiz 3 Q9)">
+<h2>4 · The triangle loop (your Quiz 3 Q9)</h2>
+<p class="callout"><span class="label">Rule (T11 key)</span>Elements per line = line size ÷ element size. The loop <code>for i, for j = i</code> walks <em>increasing</em> addresses, so no line is ever revisited after it's left. <strong>Misses = distinct lines touched. Hits = accesses − misses.</strong> Accesses for an N×N triangle = N(N+1)/2. Changing the stride to 2 keeps the misses (the same lines are touched) but cuts the hits.<br>Official: 32×32 doubles, 8 KB DM with 4 lines → 2048-byte lines = 8 rows each → 528 accesses, <strong>4 misses, 524 hits</strong>.</p>
+<p>16×16 doubles, direct-mapped, 1 KB, 4 lines. <code>for (i = 0; i &lt; 16; i++) for (j = i; j &lt; 16; j++) sum += a[i][j];</code></p>
+<div class="quiz numeric" data-id="G1" data-answer="136"><p class="q">G1 Accesses?</p><div class="why"><p>16 · 17 / 2 = <strong>136</strong>.</p></div></div>
+<div class="quiz numeric" data-id="G2" data-answer="8"><p class="q">G2 Misses?</p><div class="why"><p>Line = 256 B = 32 doubles = 2 rows. The array is 2048 B = 8 lines, and the triangle touches every one (row 15 still has [15][15]). Moving forward never comes back to a line, so the 4-line cache doesn't matter: <strong>8</strong>.</p></div></div>
+<div class="quiz numeric" data-id="G3" data-answer="64"><p class="q">G3 With <code>j += 2</code>: hits?</p><div class="why"><p>Accesses = 8 + 8 + 7 + 7 + … + 1 + 1 = 72. Misses are still 8 → <strong>64</strong> hits.</p></div></div>
+<div class="quiz numeric" data-id="G4" data-answer="48"><p class="q">G4 Harder: 32×32 <strong>ints</strong> (4 bytes), direct-mapped 512 B with 8 lines (64-byte lines), same triangle. Misses?</p><div class="why"><p>A row = 128 B = 2 lines. Rows 0–15 start at j = i &lt; 16, so they touch both halves: 32 lines. Rows 16–31 touch only the second half: 16. Total <strong>48</strong> (480 hits).</p></div></div>
+</section>
+
+<section data-topic="U4 · PBN → LBN (T11)">
+<h2>5 · From a path back to the LBN</h2>
+<p class="callout"><span class="label">Rule (T11 key)</span>Run the forward method backwards. LBN = all the blocks the earlier regions cover + the index at each level × what each slot covers. Official example: 9 direct, 1024 pointers per block, path = double indirect → slot 17 → slot 662: LBN = 9 + 1024 + 17·1024 + 662 = <strong>19103</strong>.</p>
+<p>8 direct pointers, 4096-byte blocks, 4-byte pointers (p = 1024).</p>
+<div class="quiz numeric" data-id="P1" data-answer="508"><p class="q">P1 Path: single indirect → slot 500. LBN?</p><div class="why"><p>8 + 500 = <strong>508</strong>.</p></div></div>
+<div class="quiz numeric" data-id="P2" data-answer="4204"><p class="q">P2 Path: double indirect → slot 3 → slot 100. LBN?</p><div class="why"><p>8 + 1024 + 3·1024 + 100 = <strong>4204</strong>.</p></div></div>
+<div class="quiz numeric" data-id="P3" data-answer="3"><p class="q">P3 open() has already been done, so the inode is in memory and nothing else is cached. Disk reads to fetch LBN 4204?</p><div class="why"><p>Double-indirect block + indirect block + data block = <strong>3</strong>. (If nothing at all were in memory, add the inode: 4.)</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Paste your score and your misses with your mock results. I'd still like the <strong>Tutorial 11 question statements</strong> (especially the branch-prediction program: the key says 11 stalls and 2 squashes, but I can't build variations without the code) and <strong>Tutorial 7</strong>.</p>
+<p class="muted">Source: the official solutions in <code>learn/TUTORIALS.md</code>. Outside reading: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf">OSTEP ch. 6, "Limited Direct Execution"</a> (traps, the trap table, user vs. kernel mode; about 15 min). <a href="0009-mock-final.html">← Mock final</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>

@@ -42,3 +42,12 @@ Have: T1, T2, T3, T4, T5, T6, T8, T9, the T8 fd diagram, the T9 hybrid example i
 - Symlink path (2024W1 quiz problem): every inode and dir block on the path is an I/O. A symlink costs its inode + its data block. Blocks already read (entry's dir data) cost nothing. Total **11** reads.
 
 **Stack-overflow diagram:** array[0] sits above (at a higher address than) evil_helper's RA. Negative indices walk toward lower addresses: −1 RA(evil_helper), −2 saved rbp, −3…−6 scratch[3…0], **−7 RA from arrayinit**.
+
+## Added 2026-12-15 (later): T10 and T11
+**T10 (traps, official):** always: syscalls (open/close/stat/getpid/dup2), divide by 0, executing stack data, writing a read-only page, writing to stderr (unbuffered). Sometimes: printf, fwrite (buffered). Never: setting OF, overflow, pipeline stalls. Supervisor only: changing the trap table, device I/O, scheduling/dispatching. User OK: causing a trap, changing %rsp, invalidating a cache entry, reading an FPU register. After fork, only a MAP_SHARED mmap made BEFORE the fork is shared; mapped after the fork → separate. `mypid` in proc.c = the child's pid; kill() is a syscall. Bonus answer: D and F (question not pasted: read-only stays read-only even in supervisor mode).
+**T11 ("hardest quiz questions", official):**
+- Stack smash: start −7, val 200 (the stack diagram image belongs to T11).
+- Branch prediction: 11 stall cycles + 2 squashes. Line 7 `rrmovq %rax,%rdi` 1 stall (%rax); line 9 `subq %rbx,%rdi` 2 stalls ×5; line 10 `jg loop_start` 2 squashes. PROGRAM NOT PASTED.
+- Counting hits/misses = **Quiz 3 Q9**: 32×32 doubles, DM 8 KB with 4 lines (2048-byte lines, 8 rows each), triangle j = i → 528 accesses, 4 misses, 524 hits. Stride 2: misses the same, hits drop. (The "122" the student remembered was probably 528.)
+- PBN → LBN: the image from earlier is T11's: 9 direct, 1024 per block, double → 17 → 662 = LBN 19103.
+Missing now: T7, the T11 statements (branch program, PBN question).
