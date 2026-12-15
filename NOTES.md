@@ -136,6 +136,6 @@
 ## 2026-12-15 (later) — Final format info (Piazza + r/UBC) and the mock final
 - Piazza (instructor): no C-programming questions, but you may read C or write a line or two. Quiz 0 C material is fair game. The crowd-sourced sheet AND a base-conversion calculator are provided. Quiz 5 emphasis/retake policy "not yet determined". Number of questions: irrelevant (multi-part); good students finish with time to spare.
 - r/UBC (past years): the final mixes several concepts per question, "think like computer architects", harder than the quizzes, averages in the 50s. A final tutorial covered "the hardest quiz question from every quiz": ask the student for it.
-- Built final/0009-mock-final.html: 9 mixed scenarios, 49 parts. Checked in node (scratchpad mock.js): struct 24/0x1040/0x2018, S2 16 instr / 25 cycles, S3 128/1/1024/256, 25.75, 1.82, S6 65802 and (11, 0, 34), S7 PA 5ce byte 9a, 0x8b1 line 12 invalid, VPN 79 fault.
+- Built final/0009-mock-final.html: 9 mixed scenarios, 46 parts. Checked in node (scratchpad mock.js): struct 24/0x1040/0x2018, S2 16 instr / 25 cycles, S3 128/1/1024/256, 25.75, 1.82, S6 65802 and (11, 0, 34), S7 PA 5ce byte 9a, 0x8b1 line 12 invalid, VPN 79 fault.
 - S4b uses the COURSE MSI (M → I on a remote read, slide 3.7, Quiz 3 key), not textbook M → S.
 - UNCONFIRMED: S9a (2 bubbles with a split M) is my reasoning; S8b clock clears A's bit (standard).
