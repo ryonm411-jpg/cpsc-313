@@ -91,6 +91,15 @@ read(fd, c, 1); printf("%c\n", c[0]);</code></pre>
 <div class="quiz" data-id="H3" data-answer="0"><p class="q">H3 A user program executes the instruction that disables interrupts. What happens?</p><ol class="opts"><li>It traps: it's privileged</li><li>Interrupts are disabled</li><li>It runs, but slower</li><li>The TLB gets flushed</li></ol><div class="why"><p>If user code could turn off interrupts, the OS could never take the CPU back. Supervisor mode only.</p></div></div>
 </section>
 
+<section data-topic="9 · Lesson 10 retries">
+<h2>9 · Lesson 10 retries (X1, X2, G1, G3, G4, P1)</h2>
+<p class="callout"><span class="label">Rule</span>Stack smash: the answer is <strong>negative</strong>, and it includes the target slot: start = −(scratch + 3). Triangle loop: accesses = <strong>N(N+1)/2</strong>, not N². Misses = the distinct lines touched. LBN from a path: directs + (the earlier regions) + the slot index(es), and nothing else.</p>
+<div class="quiz numeric" data-id="R1" data-answer="-8"><p class="q">R1 The T11 stack layout with scratch[5]. start = ?</p><div class="why"><p>−1 RA(evil_helper), −2 saved rbp, −3…−7 scratch, −8 RA(arrayinit) → <strong>−8</strong>. You wrote 9 for X2: the size was right, but you left off the minus sign.</p></div></div>
+<div class="quiz numeric" data-id="R2" data-answer="36"><p class="q">R2 8×8 doubles, <code>for i, for j = i</code>. Accesses?</p><div class="why"><p>8·9/2 = <strong>36</strong>. You wrote 256 = 16² for G1, which counts the whole square.</p></div></div>
+<div class="quiz numeric" data-id="R3" data-answer="28"><p class="q">R3 Same loop, 64-byte lines (one row = 1 line), direct-mapped with 4 lines. Hits?</p><div class="why"><p>Each row's line is touched once, going forward, so misses = 8 and hits = 36 − 8 = <strong>28</strong>.</p></div></div>
+<div class="quiz numeric" data-id="R4" data-answer="50"><p class="q">R4 10 directs, p = 256. Path: single indirect → slot 40. LBN?</p><div class="why"><p>10 + 40 = <strong>50</strong>. The single indirect starts right after the directs, so there's nothing else to add.</p></div></div>
+</section>
+
 <h2>Score</h2>
 <div id="score"></div>
 <p class="ask">Ask me about any rule that still doesn't make sense, especially section 6 or 7. Paste a question and we'll work through it together. Your Lesson 8 score would also help.</p>
