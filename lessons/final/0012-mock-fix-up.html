@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock Fix-Up: The 25 Misses, Retaught</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 12</div>
+  <h1>Mock Fix-Up</h1>
+  <p class="subtitle">You scored 21/46 on the mock. Your 25 misses come down to eight rules, and three of them cover more than half the misses: <strong>finish the last step</strong>, <strong>build the physical address correctly</strong> and <strong>walk the inode</strong>. Each section gives the rule, then new numbers to try it on. Answer before you open any explanation. About 40 minutes.</p>
+</header>
+
+<section data-topic="1 · finish the last step">
+<h2>1 · Finish the last step (S1a, S2b, S2c, S6a)</h2>
+<p class="callout"><span class="label">Rule</span>You did most of the work, then stopped one step short. Before you type an answer, check these: a struct's size gets <strong>rounded up to its largest alignment</strong>. A count of instructions includes the <strong>setup and the halt</strong>. The answer is in the <strong>unit the question asks for</strong>. (S6a: 67,381,248 was the right size in bytes, but the question asked for KB.)</p>
+<div class="quiz numeric" data-id="A1" data-answer="24"><p class="q">A1 <code>struct { char a; double d; char b; }</code>. sizeof?</p><div class="why"><p>a 0, d 8–15, b 16 → 17 bytes, rounded up to a multiple of 8 → <strong>24</strong>.</p></div></div>
+<div class="quiz numeric" data-id="A2" data-answer="12"><p class="q">A2 <code>struct { int x; char c; short s; char t; }</code>. sizeof?</p><div class="why"><p>x 0–3, c 4, s 6–7 (shorts start on even offsets), t 8 → 9 bytes, rounded up to a multiple of 4 → <strong>12</strong>.</p></div></div>
+<div class="quiz numeric" data-id="A3" data-answer="23"><p class="q">A3 2 irmovqs, then a 5-instruction loop body that runs 4 times, then halt. How many instructions execute?</p><div class="why"><p>2 + 5·4 + 1 = <strong>23</strong>. You answered 12 on S2b because you counted only the loop.</p></div></div>
+</section>
+
+<section data-topic="2 · y86 jump encoding">
+<h2>2 · Encoding a jump or call (S2a)</h2>
+<p class="callout"><span class="label">Rule</span>A jump is <strong>7 fn</strong> (jmp 70, jle 71, jl 72, je 73, jne 74, jge 75, jg 76), followed by the 8-byte destination <strong>written little-endian</strong>. A call is <code>80</code> followed by the same destination. That's 9 bytes, and there are no register bytes.</p>
+<div class="quiz numeric text" data-id="B1" data-answer="732301000000000000"><p class="q">B1 Encode <code>je 0x123</code> (9 bytes, no spaces).</p><div class="why"><p>73, then 0x0000000000000123 with the low byte first: 23 01 00 00 00 00 00 00 → <strong>73 23 01 00 00 00 00 00 00</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="B2" data-answer="80a802000000000000"><p class="q">B2 Encode <code>call 0x2a8</code>.</p><div class="why"><p><strong>80 a8 02 00 00 00 00 00 00</strong>.</p></div></div>
+</section>
+
+<section data-topic="3 · cache loops + Amdahl">
+<h2>3 · Loops over arrays (S3b, S3c, S3f)</h2>
+<p class="callout"><span class="label">Rule</span>Read whether the question wants a <strong>miss rate</strong> (a fraction) or a <strong>miss count</strong>. When a loop uses two arrays at once in a direct-mapped cache, compute <strong>(b − a) mod cache size</strong>. If that's 0, a[i] and b[i] land in the same set and evict each other, so every access misses. Amdahl's law: speedup = 1 ÷ (unchanged fraction + changed fraction ÷ k).</p>
+<p><code>int a[1024]</code> at 0x8000 (4-byte ints). Cache: 2 KB, direct-mapped, 16-byte lines, starts empty.</p>
+<div class="quiz numeric" data-id="C1" data-answer="0.5" data-tol="0.001"><p class="q">C1 <code>for (i = 0; i &lt; 1024; i += 2) sum += a[i];</code> Miss <em>rate</em>?</p><div class="why"><p>Each line holds 4 ints, and the loop touches 2 of them: 1 miss, then 1 hit → <strong>0.5</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C2" data-answer="2048"><p class="q">C2 <code>int b[1024]</code> at 0x9000. <code>sum += a[i] + b[i]</code> for i from 0 to 1023. Misses?</p><div class="why"><p>b − a = 0x1000 = 4096, and 4096 mod 2048 = 0, so they conflict. All 2048 accesses miss: <strong>2048</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C3" data-answer="512"><p class="q">C3 Same loop, but b is at 0x9400. Misses?</p><div class="why"><p>0x1400 mod 2048 = 1024, which isn't 0, so a and b use different sets. Each array is 4096 ÷ 16 = 256 lines, and each line misses once: <strong>512</strong>.</p></div></div>
+<div class="quiz numeric" data-id="C4" data-answer="2" data-tol="0.005"><p class="q">C4 75% of the time is made 3× faster. Speedup?</p><div class="why"><p>1 ÷ (0.25 + 0.75/3) = 1 ÷ 0.5 = <strong>2.00</strong>. Write the denominator out before you divide. (On S3f, your 2.22 = 1/0.45 means the denominator was off by 0.10.)</p></div></div>
+</section>
+
+<section data-topic="4 · coherence + write-back">
+<h2>4 · Coherence and write-back (S4b, S4c, S4d)</h2>
+<p class="callout"><span class="label">Rule</span>In <strong>the course's MSI</strong>, when another core reads a line held in M, the M copy is written back and goes to <strong>I</strong> (not S). In <strong>MESI</strong>, E means "only I have it and it's clean", so writing to it is <strong>silent</strong> (E → M), while writing from S must broadcast an invalidate. In a write-back cache, a miss whose victim is dirty costs <strong>2</strong> line transfers (write back the old line, fetch the new one). A clean victim costs 1.</p>
+<div class="quiz" data-id="D1" data-answer="2"><p class="q">D1 Course MSI: C1 holds X in M. C0 reads X. (C0, C1)?</p><ol class="opts"><li>(S, S)</li><li>(S, M)</li><li>(S, I)</li><li>(M, I)</li></ol><div class="why"><p>The reader gets S. The M holder writes back and goes to I: <strong>(S, I)</strong>.</p></div></div>
+<div class="quiz" data-id="D2" data-answer="1"><p class="q">D2 MESI. Which write needs <em>no</em> bus message?</p><ol class="opts"><li>C0 writes X while in S</li><li>C0 writes X while in E</li><li>C0 writes X while in I</li><li>C0 writes X after C1 read</li></ol><div class="why"><p>Only E guarantees that no one else has a copy. Every other case must invalidate the other copies (and I must fetch the line first).</p></div></div>
+<div class="quiz numeric" data-id="D3" data-answer="1"><p class="q">D3 Write-back, write-allocate. A <em>read</em> misses, and the victim line is clean. Line transfers?</p><div class="why"><p>Just the fetch: <strong>1</strong>. A dirty victim would make it 2.</p></div></div>
+</section>
+
+<section data-topic="5 · fork / stdio / exec">
+<h2>5 · fork, the stdio buffer and exec (S5b, S5d, S5f)</h2>
+<p class="callout"><span class="label">Rule</span>This is your <strong>4th</strong> miss on the shared offset. After fork, the parent and child have separate fd tables, but both entries point to the <strong>same open-file entry</strong>, so a read by either moves the <strong>same</strong> offset. <code>printf</code> text sits in a user-space buffer, so fork <strong>copies</strong> it and both processes print it. <code>write()</code> goes straight to the kernel, so its text appears once. A successful <code>exec</code> <strong>never returns</strong>.</p>
+<pre><code>/* f holds "0123456789" */
+int fd = open("f", O_RDONLY); char c[2];
+read(fd, c, 2);
+if (fork() == 0) { read(fd, c, 1); printf("%c", c[0]); exit(0); }
+wait(NULL);
+read(fd, c, 1); printf("%c\n", c[0]);</code></pre>
+<div class="quiz numeric text" data-id="E1" data-answer="23"><p class="q">E1 Output (no spaces, ignore the newline)?</p><div class="why"><p>The parent read "01", so the offset is 2. The child reads '2', which moves the <em>shared</em> offset to 3. The parent then reads '3' → <strong>23</strong>.</p></div></div>
+<div class="quiz" data-id="E2" data-answer="3"><p class="q">E2 <code>write(1, "A", 1); fork(); printf("B\n");</code> stdout goes to a file. The file holds?</p><ol class="opts"><li>AB\nAB\n</li><li>AB\n</li><li>B\nAB\n</li><li>AB\nB\n</li></ol><div class="why"><p>write() puts "A" in the file before the fork, so it's there once. Each process then prints its own B → <strong>AB\nB\n</strong>. If it had been <code>printf("A")</code>, the A would be copied in the buffer → AB\nAB\n.</p></div></div>
+<div class="quiz" data-id="E3" data-answer="0"><p class="q">E3 <code>execlp("nosuch", "nosuch", NULL); printf("done\n");</code> There is no program named nosuch. Is "done" printed?</p><ol class="opts"><li>Yes: exec failed and returned</li><li>No: exec replaced the program</li><li>No: the process is killed now</li><li>Yes, but only after a fork</li></ol><div class="why"><p>exec returns only when it fails, and then the next line runs.</p></div></div>
+</section>
+
+<section data-topic="6 · inode walk">
+<h2>6 · Walking the inode (S6a–d: you got 0/4)</h2>
+<p class="callout"><span class="label">Recipe</span><strong>p</strong> = block size ÷ pointer size.<br><strong>Max size</strong> = (direct + p + p²) × block size, then convert to the unit the question asks for.<br><strong>LBN → slot:</strong> subtract the directs. If what's left &lt; p, it's in the single indirect, at that index. Otherwise subtract p again, and the double indirect gives (left ÷ p, left mod p).<br><strong>Disk reads, nothing cached:</strong> inode + one read per index block you pass through + the data block. Direct = 2, single = 3, double = 4.<br><strong>Directory link count</strong> = 2 (its name in the parent + its own ".") + 1 for each subdirectory (that subdirectory's ".."). Files add nothing.</p>
+<p>2048-byte blocks, 4-byte pointers, 12 directs, 1 single indirect, 1 double indirect.</p>
+<div class="quiz numeric" data-id="F1" data-answer="525336"><p class="q">F1 Max file size in KB?</p><div class="why"><p>p = 512. (12 + 512 + 262,144) × 2 KB = <strong>525,336 KB</strong>.</p></div></div>
+<div class="quiz" data-id="F2" data-answer="2"><p class="q">F2 LBN 600: (slot in the inode, index in the double-indirect block, index in the indirect block)?</p><ol class="opts"><li>(12, 0, 588)</li><li>(13, 1, 76)</li><li>(13, 0, 76)</li><li>(12, 1, 76)</li></ol><div class="why"><p>600 − 12 = 588, which is ≥ 512, so 588 − 512 = 76 → the double indirect. Directs are slots 0–11, the single is 12, the double is <strong>13</strong>. 76 ÷ 512 = 0 r 76 → (13, 0, 76).</p></div></div>
+<div class="quiz numeric" data-id="F3" data-answer="3"><p class="q">F3 Nothing is cached. Disk reads to fetch LBN 100?</p><div class="why"><p>100 − 12 = 88 &lt; 512 → the single indirect: inode + indirect + data = <strong>3</strong>.</p></div></div>
+<div class="quiz numeric" data-id="F4" data-answer="6"><p class="q">F4 A directory with 4 subdirectories and 3 files. Its link count?</p><div class="why"><p>2 + 4 = <strong>6</strong>.</p></div></div>
+</section>
+
+<section data-topic="7 · VA → PA → cache">
+<h2>7 · Building the physical address (S7c, S7d, S7e, S7g)</h2>
+<p class="callout"><span class="label">Recipe</span>offset bits = log₂(page size). <strong>PA = (PPN &lt;&lt; offset bits) | offset.</strong> The offset is copied over unchanged; only the VPN gets swapped for the PPN. Then split the <strong>PA</strong> (not the VA) for the cache: CO = low bits, CI = next bits, CT = the rest. A hit needs <strong>valid = 1</strong> and a matching tag, and you check this in the TLB, the PTE and the cache line. Number of PTEs in a flat page table = 2^(VPN bits).</p>
+<p>64-byte pages. The TLB says VPN 0x48 → PPN 0x1d. Cache: direct-mapped, 16 lines, 4-byte lines.</p>
+<div class="quiz numeric text" data-id="G1" data-answer="48"><p class="q">G1 VA 0x1234: VPN (hex)?</p><div class="why"><p>0x1234 &gt;&gt; 6 = <strong>0x48</strong>, and the offset = 0x1234 &amp; 0x3f = 0x34.</p></div></div>
+<div class="quiz numeric text" data-id="G2" data-answer="774"><p class="q">G2 PA (hex)?</p><div class="why"><p>0x1d &lt;&lt; 6 = 29 · 64 = 1856 = 0x740. 0x740 | 0x34 = <strong>0x774</strong>.</p></div></div>
+<div class="quiz numeric" data-id="G3" data-answer="13"><p class="q">G3 Cache index (decimal)?</p><div class="why"><p>(0x774 &gt;&gt; 2) &amp; 15 = 0x1dd &amp; 0xf = 0xd = <strong>13</strong>. Tag = 0x774 &gt;&gt; 6 = 0x1d.</p></div></div>
+<div class="quiz" data-id="G4" data-answer="1"><p class="q">G4 Line 13 has tag 0x1d but valid = 0. Result?</p><ol class="opts"><li>Hit: the tag matches</li><li>Miss: the line is invalid</li><li>Fault: the page is invalid</li><li>Hit only for a load</li></ol><div class="why"><p>A matching tag means nothing without the valid bit. This is a cache miss, not a fault: the page itself is fine.</p></div></div>
+<div class="quiz numeric" data-id="G5" data-answer="1024"><p class="q">G5 20-bit VAs, 1 KB pages. How many PTEs in a flat page table?</p><div class="why"><p>20 − 10 = 10 VPN bits → 2¹⁰ = <strong>1024</strong>.</p></div></div>
+</section>
+
+<section data-topic="8 · architect + kernel">
+<h2>8 · Redesigning the pipeline, and privilege (S9a, S9d, S8d)</h2>
+<p class="callout"><span class="label">Rule</span>With a normal M stage, a load-use pair costs <strong>1</strong> bubble. <strong>Each extra memory stage adds 1</strong>, because the value is ready one stage later. Stalls can make a pipeline <em>slower</em> than SEQ: every bubble costs a full (short) cycle, and lots of them add up. Instructions that change protection (the page-table base register, mode bits, I/O) are <strong>privileged</strong>, so in user mode they trap.</p>
+<div class="quiz numeric" data-id="H1" data-answer="3"><p class="q">H1 F D E M1 M2 M3 W, with full forwarding. A load's value is ready at the end of M3. Bubbles for a load immediately followed by a use?</p><div class="why"><p>1 + 2 extra memory stages = <strong>3</strong>. (On S9a, two memory stages gave 2. You answered 3 there, one bubble too many.)</p></div></div>
+<div class="quiz" data-id="H2" data-answer="2"><p class="q">H2 Can a program take longer on a pipelined CPU than on SEQ?</p><ol class="opts"><li>No, pipelines always win</li><li>Only with no forwarding</li><li>Yes, if it stalls enough</li><li>Only if it has no loads</li></ol><div class="why"><p>Yes. If almost every instruction stalls, it takes several short cycles each, and that can add up to more than one long SEQ cycle.</p></div></div>
+<div class="quiz" data-id="H3" data-answer="0"><p class="q">H3 A user program executes the instruction that disables interrupts. What happens?</p><ol class="opts"><li>It traps: it's privileged</li><li>Interrupts are disabled</li><li>It runs, but slower</li><li>The TLB gets flushed</li></ol><div class="why"><p>If user code could turn off interrupts, the OS could never take the CPU back. Supervisor mode only.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Ask me about any rule that still doesn't make sense, especially section 6 or 7. Paste a question and we'll work through it together. Your Lesson 8 score would also help.</p>
+<p class="muted">Read: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">OSTEP ch. 19, TLBs</a> (section 7), <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf">OSTEP ch. 40, File System Implementation</a> (section 6). Cheat sheets: <a href="../../reference/0004-filesystem-cheatsheet.html">file systems</a> · <a href="../../reference/0005-vm-cheatsheet.html">VM</a> · <a href="../../reference/0003-cache-cheatsheet.html">caches</a>. <a href="0011-counting-stalls.html">← Lesson 11</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>
