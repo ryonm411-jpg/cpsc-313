@@ -26,4 +26,4 @@ Status: the student says to assume nothing was attempted by them. PL scores are 
 | I17.1 | `V && ((A >> 9) == T)` | 64-byte lines → 6 offset bits, 8 sets → 3 index bits, tag = A ≫ 9 |
 | I17.3 | **0x45** | 0x07: offset 1, index 11, tag 00000 → line 11 is valid with tag 0 → hit, byte 1 |
 
-**Didn't come through** (the "[Pasted text #N +xx lines]" placeholders): I8.2+, I9.1, I9.3, I10.3+, I13.2, I13.4, I15.1–2, I17.2, I17.4. Still never pasted: I14, I16, I18–I21, I23.
+**Didn't come through** (the "[Pasted text #N +xx lines]" placeholders): I8.2+, I9.1, I9.3, I10.3+, I13.2, I13.4, I15.1–2, I17.2, I17.4. Later sets (I12–I31) are in INCLASS-UNITS-3-5.md (pasted 2026-12-16).
