@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chained Drills: One Slip Cascades</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 14</div>
+  <h1>Chained Drills</h1>
+  <p class="subtitle">Eight scenarios, where each step feeds the next, so one off-by-one ruins the rest of that scenario. That's exactly how the final can cost you marks. About 70% is VM, file systems and caches, and 30% is pipeline and stack. Each scenario has points and a target time. <strong>Write the full trace on paper before you type anything</strong>, so that when a part is wrong you can find the step that broke. Every explanation gives the clean trace and names the <strong>trap</strong>. About 80 minutes for all of it, or do half today and half tomorrow.</p>
+</header>
+
+<p class="callout"><span class="label">Traps this lesson targets</span>Off-by-one in bit fields · bytes vs. blocks vs. entries · cold misses · a TLB entry with a matching tag but valid = 0 · a cached inode after open() · a penalty vs. a total time · condition codes when reordering · the return address = call's address + 9.</p>
+
+<section data-topic="VM · 2-level walk → TLB → cache">
+<h2>S1 · One load, start to finish <span class="muted">(14 pts · 14 min)</span></h2>
+<p>18-bit VA, 14-bit PA, 256-byte pages. TLB: 8 entries, 2-way set associative. Two-level page table: the VPN is split 5 | 5 (level 1 | level 2). L1 data cache: direct-mapped, 32 sets, 16-byte lines.</p>
+<pre><code>TLB set 0: (tag 0x2b, PPN 0x33, v 1)  (tag 0x0e, PPN 0x12, v 1)
+TLB set 3: (tag 0xad, PPN 0x1f, v 0)  (tag 0x2b, PPN 0x33, v 1)
+L1 page table [21] → valid, points to an L2 table
+That L2 table: [23] → PPN 0x2e, v 1    [24] → v 0
+Cache set 12: v 1, tag 0x17, bytes 0–15: 3a 91 0c 44 e7 25 6b d0 18 f2 7c 0a 5e 63 b9 c1</code></pre>
+<p>The load reads from <strong>VA 0x2b7c9</strong>.</p>
+<div class="quiz numeric text" data-id="A1" data-answer="2b7"><p class="q">A1 VPN (hex)?</p><div class="why"><p>offset = log₂256 = 8 bits. 0x2b7c9 &gt;&gt; 8 = <strong>0x2b7</strong>, offset 0xc9. <em>Trap:</em> taking 2 hex digits off the end only works because 8 bits is exactly 2 hex digits. With 6 or 10 offset bits, use binary.</p></div></div>
+<div class="quiz" data-id="A2" data-answer="2"><p class="q">A2 TLB index and tag?</p><ol class="opts"><li>index 1, tag 0x2b</li><li>index 3, tag 0x2b</li><li>index 3, tag 0xad</li><li>index 7, tag 0x56</li></ol><div class="why"><p>8 entries ÷ 2 ways = 4 sets → 2 index bits. 0x2b7 &amp; 3 = 3. Tag = 0x2b7 &gt;&gt; 2 = 0xad. <em>Trap:</em> 0x2b is the VPN's top digits, not the tag. It's sitting in set 3 as a distractor.</p></div></div>
+<div class="quiz" data-id="A3" data-answer="1"><p class="q">A3 TLB result?</p><ol class="opts"><li>Hit, PPN 0x1f</li><li>Miss: the entry is invalid</li><li>Hit, PPN 0x33</li><li>Page fault right away</li></ol><div class="why"><p>Set 3 has tag 0xad, but valid = 0, which is a stale entry → <strong>miss</strong> → walk the page table. A TLB miss isn't a fault.</p></div></div>
+<div class="quiz" data-id="A4" data-answer="0"><p class="q">A4 Page-walk indices (L1, L2)?</p><ol class="opts"><li>(21, 23)</li><li>(23, 21)</li><li>(10, 23)</li><li>(21, 55)</li></ol><div class="why"><p>VPN 0x2b7 = 10101 10111 → top 5 = 21, bottom 5 = 23.</p></div></div>
+<div class="quiz numeric text" data-id="A5" data-answer="2ec9"><p class="q">A5 PA (hex)?</p><div class="why"><p>(0x2e &lt;&lt; 8) | 0xc9 = <strong>0x2ec9</strong>. The offset is copied over unchanged.</p></div></div>
+<div class="quiz numeric" data-id="A6" data-answer="12"><p class="q">A6 Cache set index (decimal)? Split the PA, not the VA.</p><div class="why"><p>offset 4 bits, index 5. (0x2ec9 &gt;&gt; 4) &amp; 31 = 0x2ec &amp; 0x1f = <strong>12</strong>. Tag = 0x2ec9 &gt;&gt; 9 = 0x17.</p></div></div>
+<div class="quiz numeric text" data-id="A7" data-answer="f2"><p class="q">A7 Byte returned (hex), or "miss"?</p><div class="why"><p>Set 12 is valid with tag 0x17 → a hit. The byte offset is 0x2ec9 &amp; 0xf = 9 → bytes 0, 1, …, 9 → <strong>0xf2</strong>. <em>Trap:</em> counting from 1 gives 0x18.</p></div></div>
+<div class="quiz numeric" data-id="A8" data-answer="3"><p class="q">A8 How many memory references did this load make in total, counting each PTE read as one (the data itself hit in the cache, and still counts)?</p><div class="why"><p>2 PTE reads (L1 entry, L2 entry) + 1 data access = <strong>3</strong>. A TLB hit would have made it 1.</p></div></div>
+<div class="quiz" data-id="A9" data-answer="3"><p class="q">A9 Mutation: next, VA <strong>0x2b815</strong>. What happens?</p><ol class="opts"><li>TLB hit in set 0</li><li>TLB miss, PA 0x2e15</li><li>TLB miss, PA 0x3315</li><li>TLB miss, then a page fault</li></ol><div class="why"><p>VPN 0x2b8 → set 0, tag 0xae: no match → miss. Walk: (21, 24) → L2[24] has v = 0 → <strong>page fault</strong>. The OS takes over. <em>Trap:</em> set 0 also holds tag 0x2b.</p></div></div>
+</section>
+
+<section data-topic="VM · copy-on-write fork">
+<h2>S2 · Copy-on-write after fork <span class="muted">(4 pts · 4 min)</span></h2>
+<p>The parent has a private, writable data page P in frame 0x40. It calls <code>fork()</code> (copy-on-write). Then the <strong>child</strong> writes to P.</p>
+<div class="quiz" data-id="B1" data-answer="2"><p class="q">B1 Just after the fork (before any write), what do the two PTEs for P look like?</p><ol class="opts"><li>Both writable, both frame 0x40</li><li>Parent writable, child read-only</li><li>Both read-only, both frame 0x40</li><li>Child gets a fresh copied frame</li></ol><div class="why"><p>Copy-on-write shares the frame and write-protects <em>both</em> PTEs, so whichever process writes first gets a fault.</p></div></div>
+<div class="quiz numeric" data-id="B2" data-answer="2"><p class="q">B2 After the child's write, how many physical frames hold a copy of P?</p><div class="why"><p>The write faults, and the kernel copies frame 0x40 into a new frame and points the child's PTE at it (writable) → <strong>2</strong>.</p></div></div>
+<div class="quiz" data-id="B3" data-answer="0"><p class="q">B3 Now the parent writes P. Does it trap?</p><ol class="opts"><li>Yes: its PTE is still read-only</li><li>No: the child took the copy</li><li>No: the parent owns the frame</li><li>Only if the child has exited</li></ol><div class="why"><p>Nothing changed the parent's PTE, so it's still read-only → protection fault. The kernel then makes it writable (the frame now has only one user).</p></div></div>
+</section>
+
+<section data-topic="FS · path lookup + index + cache">
+<h2>S3 · open() then read() <span class="muted">(10 pts · 9 min)</span></h2>
+<p>1 KB blocks, 4-byte block pointers. Inode: 12 direct, 1 single indirect, 1 double indirect. Every directory fits in one data block <strong>except <code>/usr/lib</code>, which has 2 blocks, and "a.so" is in its second</strong>. Nothing is cached at the start. A buffer cache keeps every block once it has been read.</p>
+<pre><code>int fd = open("/usr/lib/a.so", O_RDONLY);
+lseek(fd, 300000, SEEK_SET);  read(fd, &amp;c, 1);
+lseek(fd, 301056, SEEK_SET);  read(fd, &amp;c, 1);</code></pre>
+<div class="quiz numeric" data-id="C1" data-answer="8"><p class="q">C1 Disk reads for the open()?</p><div class="why"><p>/ inode, / data, usr inode, usr data, lib inode, lib data <strong>×2</strong>, a.so inode = <strong>8</strong>. open() doesn't read the file's data (T9 key). <em>Trap:</em> forgetting the 2nd lib block gives 7.</p></div></div>
+<div class="quiz" data-id="C2" data-answer="1"><p class="q">C2 Byte 300000 is in which LBN, and where?</p><ol class="opts"><li>LBN 293, double 0 / entry 25</li><li>LBN 292, double 0 / entry 24</li><li>LBN 292, indirect entry 280</li><li>LBN 292, double 1 / entry 24</li></ol><div class="why"><p>⌊300000 / 1024⌋ = 292 (round down, not up). p = 256. 292 − 12 = 280 ≥ 256 → 280 − 256 = 24 → double slot 0, entry 24.</p></div></div>
+<div class="quiz numeric" data-id="C3" data-answer="3"><p class="q">C3 Disk reads for the first read()?</p><div class="why"><p>The inode is already in memory from open(). Then the double-indirect block, the indirect block and the data block = <strong>3</strong>. <em>Trap:</em> adding the inode gives 4.</p></div></div>
+<div class="quiz numeric" data-id="C4" data-answer="1"><p class="q">C4 Disk reads for the second read()?</p><div class="why"><p>301056 / 1024 = 294 → entry 26 of the <em>same</em> indirect block, which is already cached. Only the data block → <strong>1</strong>.</p></div></div>
+</section>
+
+<section data-topic="Processes · fork tree + shared offset">
+<h2>S4 · A fork loop writing to one file <span class="muted">(6 pts · 5 min)</span></h2>
+<pre><code>int fd = open("log", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+for (int i = 0; i &lt; 2; i++)
+    if (fork() == 0) write(fd, "c", 1);      /* the child keeps looping */
+write(fd, "p", 1);</code></pre>
+<div class="quiz numeric" data-id="D1" data-answer="4"><p class="q">D1 How many processes run in total (including the original)?</p><div class="why"><p>i = 0: P → C1. i = 1: P → C2, and C1 → C3. That's <strong>4</strong>. <em>Trap:</em> the children also keep running the loop.</p></div></div>
+<div class="quiz numeric" data-id="D2" data-answer="7"><p class="q">D2 Final size of "log" in bytes?</p><div class="why"><p>3 c's (C1, C2, C3) + 4 p's (every process) = 7 writes. One open() before the fork → <strong>one shared offset</strong>, so no write overwrites another → <strong>7</strong>.</p></div></div>
+<div class="quiz" data-id="D3" data-answer="3"><p class="q">D3 If each process called open("log", O_WRONLY) (no O_TRUNC, no O_APPEND) itself just before its writes, the file would be…</p><ol class="opts"><li>still exactly 7 bytes</li><li>always exactly 4 bytes</li><li>empty, because of the conflict</li><li>shorter, with bytes overwritten</li></ol><div class="why"><p>Separate open() calls → separate open-file entries → each process starts its own offset at 0, and they overwrite each other's bytes.</p></div></div>
+</section>
+
+<section data-topic="Caches · column-major + AMAT">
+<h2>S5 · The wrong loop order <span class="muted">(8 pts · 8 min)</span></h2>
+<p><code>int a[64][64]</code> (4-byte ints, row-major, cache-aligned). Cache: 4 KB, direct-mapped, 64-byte lines, starts empty.</p>
+<div class="quiz numeric" data-id="E1" data-answer="256"><p class="q">E1 Misses for <code>for i, for j: sum += a[i][j]</code>?</p><div class="why"><p>16 ints per line → only cold misses: 16384 B ÷ 64 = <strong>256</strong> (rate 1/16).</p></div></div>
+<div class="quiz numeric" data-id="E2" data-answer="4096"><p class="q">E2 Misses for <code>for j, for i: sum += a[i][j]</code> (column order)?</p><div class="why"><p>A row is 256 B = 4 lines, so row i starts at set 4i mod 64. Rows i and i+16 collide. Going down one column evicts each line before the next column could reuse it → every access misses: <strong>4096</strong>.</p></div></div>
+<div class="quiz numeric" data-id="E3" data-answer="256"><p class="q">E3 Column order again, but with a 16 KB direct-mapped cache?</p><div class="why"><p>256 sets: rows 0–63 now use 64 different sets for each column block, so nothing collides, and each line is loaded once → <strong>256</strong>. The fix was capacity, not a better loop.</p></div></div>
+<div class="quiz numeric" data-id="E4" data-answer="8.25" data-tol="0.005"><p class="q">E4 Back to the 4 KB cache, row order. A hit takes 2 cycles, and a miss costs a <strong>penalty of an additional</strong> 100. AMAT?</p><div class="why"><p>"Additional" → add it on top: 2 + (1/16)·100 = <strong>8.25</strong>. <em>Trap:</em> if 100 were the <em>total</em> miss time, it would be (15/16)·2 + (1/16)·100 = 8.125. (Column order would be 102.)</p></div></div>
+</section>
+
+<section data-topic="VM · page-table size">
+<h2>S6 · How much page table? <span class="muted">(4 pts · 4 min)</span></h2>
+<p>32-bit VA, 4 KB pages, 4-byte PTEs, a two-level table split 10 | 10. A process uses only VA 0x00000000–0x003fffff (code + data) and 0xffffe000–0xffffffff (stack).</p>
+<div class="quiz numeric" data-id="F1" data-answer="3"><p class="q">F1 How many <strong>pages</strong> of page table does it need?</p><div class="why"><p>1 level-1 table. The low range is 4 MB = 1024 pages, which is exactly one level-2 table (L1 index 0). The stack is at L1 index 1023 → another level-2 table. 1 + 2 = <strong>3</strong>.</p></div></div>
+<div class="quiz numeric" data-id="F2" data-answer="4096"><p class="q">F2 A flat table would take how many <strong>KB</strong>?</p><div class="why"><p>2²⁰ PTEs × 4 B = 4 MB = <strong>4096 KB</strong>, compared with 12 KB for the two-level table. <em>Trap:</em> answering 1048576, which is the number of entries.</p></div></div>
+</section>
+
+<section data-topic="Pipeline · loop CPI + reorder">
+<h2>S7 · Loop, then reorder it <span class="muted">(10 pts · 9 min)</span></h2>
+<pre><code>    irmovq $3, %rcx
+    irmovq $8, %r8
+    irmovq $1, %r9
+loop:
+    mrmovq 0(%rdi), %rax
+    addq   %rax, %rdx
+    addq   %r8, %rdi
+    subq   %r9, %rcx
+    jne    loop
+    halt</code></pre>
+<div class="quiz numeric" data-id="G1" data-answer="28"><p class="q">G1 Forwarding, backward-taken/forward-not-taken. Total cycles (+4 fill)?</p><div class="why"><p>19 instructions (3 + 5×3 + halt). Load-use 1 per iteration = 3. jne is backward → predicted taken: right twice, wrong at the exit → 2. 19 + 3 + 2 + 4 = <strong>28</strong>.</p></div></div>
+<div class="quiz numeric" data-id="G2" data-answer="1.47" data-tol="0.006"><p class="q">G2 CPI (2 decimals)?</p><div class="why"><p>28 / 19 = <strong>1.47</strong>.</p></div></div>
+<div class="quiz" data-id="G3" data-answer="0"><p class="q">G3 Move <code>addq %r8, %rdi</code> up between the mrmovq and the first addq. Result?</p><ol class="opts"><li>Correct, saves 3 cycles</li><li>Wrong: jne tests other CCs</li><li>Correct, saves 1 cycle</li><li>Wrong: mrmovq uses new %rdi</li></ol><div class="why"><p>subq is still the last OPq before jne, so the CCs are unchanged. The mrmovq already read %rdi before the add. The bubble is hidden in all 3 iterations → 25. (Compare the mock's S2e, where moving the <em>subq</em> broke the CCs.)</p></div></div>
+<div class="quiz numeric" data-id="G4" data-answer="11"><p class="q">G4 <strong>No forwarding</strong> (original order, same predictor). Data-stall cycles?</p><div class="why"><p>Iteration 1: addq waits on %rax 1 back → 3. Iterations 2–3: mrmovq waits 1 for %rdi (3 back), then addq 3 → 4 each. 3 + 4 + 4 = <strong>11</strong> (36 cycles).</p></div></div>
+<div class="quiz numeric" data-id="G5" data-answer="31"><p class="q">G5 No forwarding, with G3's reordering. Total cycles?</p><div class="why"><p>Stalls drop from 11 to 6: the load and its use are now 2 apart (2 stalls instead of 3), but without forwarding the gap never closes completely. 19 + 6 + 2 + 4 = <strong>31</strong>. Reordering helps less without forwarding.</p></div></div>
+</section>
+
+<section data-topic="Assembly · stack frame">
+<h2>S8 · Trace the stack <span class="muted">(6 pts · 5 min)</span></h2>
+<p>%rsp = 0x1000. <code>call f</code> is at address 0x200.</p>
+<pre><code>f:  pushq  %rbp
+    rrmovq %rsp, %rbp
+    pushq  %rbx
+    ...
+    popq   %rbx
+    popq   %rbp
+    ret</code></pre>
+<div class="quiz numeric text" data-id="H1" data-answer="209"><p class="q">H1 Value stored at address 0xff8 (hex)?</p><div class="why"><p>call pushes the address of the <em>next</em> instruction: 0x200 + 9 bytes = <strong>0x209</strong>, at 0x1000 − 8.</p></div></div>
+<div class="quiz numeric text" data-id="H2" data-answer="fe8"><p class="q">H2 %rsp right after <code>pushq %rbx</code> (hex)?</p><div class="why"><p>0xff8 → push %rbp → 0xff0 (%rbp = 0xff0) → push %rbx → <strong>0xfe8</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="H3" data-answer="ff8"><p class="q">H3 Which address does <code>8(%rbp)</code> name (hex)? (It holds the return address.)</p><div class="why"><p>0xff0 + 8 = <strong>0xff8</strong>. After the ret, %rsp is back to 0x1000.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">For every miss, paste the ID and your written trace. I'll point to the exact step that broke and give you a mutated version that tests the same trap. You can also say "drill me" and we'll go one question at a time in the terminal.</p>
+<p class="muted">Read: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-smalltables.pdf">OSTEP ch. 20, Smaller Tables</a> (S1, S6) · <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf">ch. 40</a> (S3). Cheat sheets: <a href="../../reference/0005-vm-cheatsheet.html">VM</a> · <a href="../../reference/0004-filesystem-cheatsheet.html">file systems</a> · <a href="../../reference/0003-cache-cheatsheet.html">caches</a> · <a href="../../reference/0001-pipeline-hazards-cheatsheet.html">pipeline</a>. <a href="0013-final-boss.html">← Lesson 13</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>
