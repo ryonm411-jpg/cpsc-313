@@ -160,3 +160,7 @@
 
 ## 2026-12-16 · Lesson 16 built (likely-final mix)
 - Request: "new practice problems likely on final". Built final/0016 covering types NOT chained in L14/L15: one-level PT + 2-way cache + fault, write-back LRU trace (B2 trap = FIFO vs LRU), MSI/MESI 3-core, hard/sym links + append allocation + max size, CPI mix + Amdahl clock trap, y86 encoding, two-level AMAT, shared vs separate offsets. 34 Qs, answers verified in node. Ask for score + missed IDs.
+
+## 2026-12-16 · Lesson 15 results: 19/34 answered
+- Missed A3 (thought TLB hit still reads tables), A7 (gave 400 = PPN*128, dropped offset/wrong shift), A8, C1 (10), C5 (thought cached block still read), D1/D2 (ignored exit(0)), E1 (32), E4 (37), E5 (21248 = TOTAL cycles 256*80+768, forgot ÷1024 accesses), F1 (2), G3 (19 = used forwarding number), H1 (2008: added instead of subtracting), H3, H4 (1ff0: stopped before ret pop). F2/F3 unanswered. CoW 3/3 (fixed L14 B3), E2/E3 right (fixed L14 E3), D3 right.
+- Google AI answers to A3/A7/A8/C1/C5/D/E1/S5 checked: consistent with course rules.
