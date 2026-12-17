@@ -173,3 +173,6 @@
 
 ## 2026-12-17 · Lesson 17 built (exam eve)
 - Repeat misses in new numbers + "unfamiliar wording" S1 (Reddit: terms never seen). 34 Qs, node-verified. Exam 12-18. Ask for score; then tell them to stop and sleep.
+
+## 2026-12-17 · Lesson 18 built (Quiz 5 redo)
+- Student asked to focus on Quiz 5 (final part can replace their 53%). final/0018 mirrors the 5 recalled real Q types (levels, permissions select-all, PT diagram, load-step order, dirent alignment) + fork/exec/traps. Ask for score.

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz 5 Redo: The Real Question Types, New Numbers</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 18</div>
+  <h1>Quiz 5 Redo</h1>
+  <p class="subtitle">If you do well on the final's Quiz 5 part, that can replace your 53% on Quiz 5. That makes it the cheapest marks on the exam. This set uses the <strong>five question types you remembered from the real Quiz 5</strong> (<a href="../../QUIZ5-QUESTIONS.md">QUIZ5-QUESTIONS.md</a>), with new numbers: the levels recipe, a permissions select-all, a page-table diagram, ordering the steps of a load, and struct alignment. It also includes the Unit 5 process skills the quiz drew on (fork + break, exec, traps, privilege). Each scenario has a "How to start" box. About 45 minutes.</p>
+</header>
+
+<p class="callout"><span class="label">Exam habit</span>Unit 5 points are lost mostly to the <strong>wrong unit</strong>: bits vs. entries vs. pages vs. bytes. Before you answer, read the question's last words ("how many <em>bits</em>", "how many <em>pages</em>") and check your number is that thing.</p>
+
+<section data-topic="Levels recipe + reach (real Q3)">
+<h2>S1 · The levels recipe <span class="muted">(8 pts · 8 min)</span></h2>
+<p class="callout"><span class="label">How to start</span>1. offset bits = log₂(page size).<br>2. entries per table = page size ÷ PTE size, and bits per level = log₂(entries).<br>3. VPN bits = VA bits − offset.<br>4. <em>Levels whose tables each fill a page exactly</em> = ⌊VPN bits ÷ bits per level⌋, and unused bits = what's left over. <em>Levels needed to cover the VA</em> = round <strong>up</strong> instead.<br>5. Reach of one entry = the size of what it points to: a leaf PTE maps 1 page, and an entry one level up maps (entries × page).</p>
+<div class="quiz numeric" data-id="L1" data-answer="3"><p class="q">L1 48-bit VA, <strong>16 KB</strong> pages, 8-byte PTEs. How many levels can each fill exactly one page?</p><div class="why"><p><strong>Step 1:</strong> offset = log₂(16384) = 14. <strong>Step 2:</strong> 16384 ÷ 8 = 2048 entries → 11 bits per level. <strong>Step 3:</strong> 48 − 14 = 34 VPN bits. <strong>Step 4:</strong> ⌊34 ÷ 11⌋ = <strong>3</strong>.</p></div></div>
+<div class="quiz numeric" data-id="L2" data-answer="1"><p class="q">L2 Same machine: how many VA bits are left unused?</p><div class="why"><p>34 − 3 × 11 = <strong>1</strong> bit. The answer is in <em>bits</em>, not entries.</p></div></div>
+<div class="quiz numeric" data-id="L3" data-answer="2"><p class="q">L3 32-bit VA, <strong>8 KB</strong> pages, 4-byte PTEs. How many levels are <em>needed</em> to cover the whole VA?</p><div class="why"><p>offset 13. 8192 ÷ 4 = 2048 → 11 bits per level. VPN = 19 bits. 19 ÷ 11 = 1.7 → round <strong>up</strong> = <strong>2</strong>. (One level only covers 11 of the 19 bits.)</p></div></div>
+<div class="quiz numeric" data-id="L4" data-answer="256"><p class="q">L4 In L3's table, how many entries does the top-level table actually use?</p><div class="why"><p>The bottom level takes 11 bits, which leaves 19 − 11 = 8 bits for the top → 2⁸ = <strong>256</strong> entries. Its page has room for 2048, so most of it sits empty.</p></div></div>
+<div class="quiz numeric" data-id="L5" data-answer="2"><p class="q">L5 39-bit VA, 4 KB pages, 8-byte PTEs, 3 levels. How much memory does <strong>one level-2 (middle) entry</strong> map, in MB?</p><div class="why"><p>A leaf PTE maps 4 KB. A middle entry points to a whole leaf table: 512 entries × 4 KB = 2048 KB = <strong>2 MB</strong>. <em>Trap:</em> "one entry" ≠ "the whole table". The whole middle table maps 512 × 2 MB = 1 GB.</p></div></div>
+<div class="quiz numeric" data-id="L6" data-answer="512"><p class="q">L6 Same machine: how much does the <strong>whole top-level table</strong> map, in GB?</p><div class="why"><p>One top entry maps 512 × 2 MB = 1 GB. 512 entries × 1 GB = <strong>512 GB</strong> = 2³⁹ B, the whole VA.</p></div></div>
+<div class="quiz numeric" data-id="L7" data-answer="19"><p class="q">L7 <strong>2 GB</strong> of physical memory, 4 KB pages. How many PPN bits?</p><div class="why"><p>PA bits = log₂(2 GB) = 31. PPN = 31 − 12 = <strong>19</strong>. (Your Quiz 5 Lesson 6 miss was the same idea: 8 GB → 33 − 12 = 21.)</p></div></div>
+<div class="quiz numeric" data-id="L8" data-answer="13"><p class="q">L8 L7's PTE is 4 bytes. After the PPN, how many bits are left over for flags (V, U, R, W, X, …)?</p><div class="why"><p>32 − 19 = <strong>13</strong>.</p></div></div>
+</section>
+
+<section data-topic="Permissions select-all (real Q4)">
+<h2>S2 · Which instructions work? <span class="muted">(8 pts · 8 min)</span></h2>
+<p><strong>256-byte pages</strong>. The TLB and page table hold:</p>
+<pre><code>VPN 0x4 → PPN 0x1a   V 1  U 1  R 1  W 0  X 1
+VPN 0x2 → PPN 0x07   V 1  U 0  R 1  W 1  X 0
+VPN 0x5 → PPN 0x33   V 1  U 1  R 1  W 1  X 0   (in the page table, NOT in the TLB)
+VPN 0x6 → –          V 0</code></pre>
+<p class="callout"><span class="label">How to start</span>1. Split the address: 256-byte pages → 8 offset bits = the last 2 hex digits, and the VPN is everything before them.<br>2. Check in order: <strong>V</strong> (0 → page fault) → <strong>U</strong> (user mode needs U = 1, else a protection fault; the kernel ignores U) → the access bit: <em>reading data</em> (mrmovq, popq, ret) needs <strong>R</strong>, <em>writing data</em> (rmmovq, pushq, call) needs <strong>W</strong>, <em>fetching code</em> (jmp target, any instruction you run) needs <strong>X</strong>.<br>3. rrmovq / OPq / irmovq never touch data memory.<br>4. Not in the TLB ≠ a fault: walk the table and continue.<br>5. Course rule (T10): read-only stays read-only <strong>even for the kernel</strong>.</p>
+<div class="quiz" data-id="P1" data-answer="0,1,3"><p class="q">P1 User mode, address <strong>0x497</strong>. Select all that complete with no fault.</p><ol class="opts"><li><code>jmp 0x497</code></li><li><code>mrmovq 0x497, %rbx</code></li><li><code>rmmovq %rbx, 0x497</code></li><li><code>rrmovq %rbx, %rcx</code></li></ol><div class="why"><p>0x497 → VPN 0x4, offset 0x97. V 1, U 1. jmp fetches from it → needs X = 1 ✓. mrmovq reads → R = 1 ✓. rmmovq writes → <strong>W = 0 ✗ protection fault</strong>. rrmovq doesn't touch memory ✓.</p></div></div>
+<div class="quiz" data-id="P2" data-answer="2"><p class="q">P2 User mode: <code>mrmovq 0x2a0, %rax</code>?</p><ol class="opts"><li>works, R = 1 on the page</li><li>page fault, V = 0 on the page</li><li>protection fault, U = 0 there</li><li>TLB miss, then it works fine</li></ol><div class="why"><p>VPN 0x2: valid, but U = 0 → a kernel-only page. A user-mode access traps → protection fault, even though R = 1.</p></div></div>
+<div class="quiz" data-id="P3" data-answer="1"><p class="q">P3 Kernel (supervisor) mode: <code>rmmovq %rax, 0x2a0</code>, then <code>rmmovq %rax, 0x410</code>?</p><ol class="opts"><li>both work, the kernel can write anywhere</li><li>first works, second faults on W = 0</li><li>first faults on U = 0, second works</li><li>both fault, the kernel needs U = 1</li></ol><div class="why"><p>0x2a0: U doesn't block the kernel, and W = 1 → works. 0x410 → VPN 0x4, W = 0 → fault. The course's rule: read-only stays read-only even in supervisor mode.</p></div></div>
+<div class="quiz" data-id="P4" data-answer="3"><p class="q">P4 User mode: <code>mrmovq 0x5f0, %rax</code>, then <code>mrmovq 0x610, %rax</code>?</p><ol class="opts"><li>first page faults, second page faults</li><li>first works, second works after a walk</li><li>first page faults, second works</li><li>first works after a walk, second page faults</li></ol><div class="why"><p>0x5f0 → VPN 0x5 isn't in the TLB → walk → V 1, U 1, R 1 → it works (and the entry goes into the TLB). 0x610 → VPN 0x6, V = 0 → <strong>page fault</strong>. The OS loads the page (or kills the process if the address isn't part of the program).</p></div></div>
+</section>
+
+<section data-topic="Page-table diagram (real Q5)">
+<h2>S3 · Read the diagram <span class="muted">(10 pts · 9 min)</span></h2>
+<p><strong>7-bit VA, 7-bit PA, 16-byte pages</strong> (so offset = 4 bits = 1 hex digit, VPN = 3 bits, PPN = 3 bits). One-level page table:</p>
+<pre><code>VPN 0 → PPN 3   V 1 U 1        VPN 4 → PPN 1   V 1 U 1
+VPN 1 → –       V 0            VPN 5 → –       V 0
+VPN 2 → PPN 5   V 1 U 0        VPN 6 → PPN 6   V 1 U 0
+VPN 3 → PPN 3   V 1 U 1        VPN 7 → PPN 0   V 1 U 1</code></pre>
+<p class="callout"><span class="label">How to start</span>VPN = VA ≫ 4 (the first hex digit). Follow the arrow to the PPN. PA = PPN × 16 + offset, which means the PPN replaces the first hex digit. User reads need V <em>and</em> U. Supervisor reads need only V. V = 0 → page fault, so there's no address at all. Counting questions: "<em>physical pages</em>" = 2^(PPN bits). "<em>in use</em>" = the <strong>distinct</strong> PPNs that valid entries point to (count each box once).</p>
+<div class="quiz numeric text" data-id="D1" data-answer="35"><p class="q">D1 User read at VA <strong>0x05</strong>. PA (hex)?</p><div class="why"><p>VPN 0, offset 5. VPN 0 → PPN 3, V 1, U 1 → PA = 0x35.</p></div></div>
+<div class="quiz" data-id="D2" data-answer="2"><p class="q">D2 User read at VA <strong>0x23</strong>, then a supervisor read at the same VA?</p><ol class="opts"><li>both return the byte at PA 0x53</li><li>both fault: the U bit is 0 here</li><li>user faults, supervisor reads PA 0x53</li><li>user reads PA 0x53, supervisor faults</li></ol><div class="why"><p>VPN 2 → PPN 5, U = 0. A user access → protection fault. The supervisor ignores U → PA 0x53.</p></div></div>
+<div class="quiz" data-id="D3" data-answer="0"><p class="q">D3 Read at VA <strong>0x1a</strong>?</p><ol class="opts"><li>page fault, VPN 1 is invalid</li><li>PA 0x1a, the address stays the same</li><li>PA 0x3a, uses the PPN of VPN 0</li><li>protection fault, U bit is 0</li></ol><div class="why"><p>VPN 1 has V = 0 and no arrow → page fault. There's no PA to compute.</p></div></div>
+<div class="quiz numeric text" data-id="D4" data-answer="0f|f"><p class="q">D4 User read at the <strong>last</strong> virtual address. PA (hex)?</p><div class="why"><p>The last 7-bit VA = 0x7f → VPN 7, offset f. VPN 7 → PPN 0 → PA = <strong>0x0f</strong>.</p></div></div>
+<div class="quiz numeric" data-id="D5" data-answer="8"><p class="q">D5 How many physical pages does this machine have?</p><div class="why"><p>3 PPN bits → 2³ = <strong>8</strong>. That's about the hardware, not about this table.</p></div></div>
+<div class="quiz numeric" data-id="D6" data-answer="5"><p class="q">D6 How many physical pages are in use by this process?</p><div class="why"><p>Valid entries point to PPNs 3, 5, 3, 1, 6, 0. The <strong>distinct</strong> ones are {0, 1, 3, 5, 6} = <strong>5</strong>. PPN 3 counts once, even though two arrows land on it.</p></div></div>
+<div class="quiz numeric" data-id="D7" data-answer="6"><p class="q">D7 How many virtual pages map to a physical page?</p><div class="why"><p>Count the valid entries (the ones with arrows): VPN 0, 2, 3, 4, 6, 7 = <strong>6</strong>. (6 virtual pages, 5 frames, because VPN 0 and VPN 3 share a frame.)</p></div></div>
+<div class="quiz" data-id="D8" data-answer="1"><p class="q">D8 The user writes a byte to VA 0x01. Then it reads VA 0x31. What does it see?</p><ol class="opts"><li>the old byte; VPN 3 is a separate copy</li><li>the new byte; both VPNs share frame 3</li><li>a page fault; aliasing is not allowed</li><li>a protection fault; U is 0 on VPN 3</li></ol><div class="why"><p>0x01 → PA 0x31, and 0x31 → VPN 3 → PPN 3 → PA 0x31. It's the <em>same physical byte</em>, so the read sees the write. (That's how shared memory works.)</p></div></div>
+</section>
+
+<section data-topic="Steps of a load (real Q2)">
+<h2>S4 · Order the steps of a load <span class="muted">(4 pts · 4 min)</span></h2>
+<p><code>mrmovq (%rdx), %rax</code>. The TLB misses, the PTE is valid, L1 misses, and L2 hits. The steps:</p>
+<pre><code>a. look the VPN up in the TLB            f. PA = PPN joined to the offset
+b. L2 hit; the line is copied into L1   g. walk the page table from the PTBR
+c. split the VA in %rdx into VPN|offset h. check V, U and R in the PTE
+d. the value is written into %rax       i. L1 lookup with the PA misses
+e. run the page-fault handler           j. translate the PA back into a VA</code></pre>
+<p class="callout"><span class="label">How to start</span>Follow the address: <em>register (VA)</em> → <em>TLB</em> → (miss) <em>page table</em> → <em>permission check</em> → <em>PA</em> → <em>L1</em> → <em>L2</em> → <em>register</em>. Leave out any step that only happens in a different situation. Registers only ever hold virtual addresses.</p>
+<div class="quiz" data-id="O1" data-answer="3"><p class="q">O1 The correct order?</p><ol class="opts"><li>c a h g f i b d</li><li>c g a h f b i d</li><li>a c g h f i b d</li><li>c a g h f i b d</li></ol><div class="why"><p>Split the VA (c) → TLB (a) → miss, so walk (g) → check bits (h) → build the PA (f) → L1 misses (i) → L2 hits (b) → into %rax (d). You need the VPN before you can look in the TLB, so c comes first. The walk only happens after the TLB has missed.</p></div></div>
+<div class="quiz" data-id="O2" data-answer="0,4"><p class="q">O2 Select every step that does <strong>not</strong> belong.</p><ol class="opts"><li>e. page-fault handler</li><li>g. page walk</li><li>h. permission check</li><li>a. TLB lookup</li><li>j. PA back into a VA</li></ol><div class="why"><p>The PTE is valid, so there's no fault handler (e). Nothing ever turns a PA back into a VA (j). Translation only goes VA → PA.</p></div></div>
+</section>
+
+<section data-topic="Processes · fork, exec, traps, privilege">
+<h2>S5 · Processes and the OS <span class="muted">(8 pts · 7 min)</span></h2>
+<pre><code>for (int i = 0; i &lt; 3; i++)
+    if (fork() == 0) break;
+printf("x\n");</code></pre>
+<p class="callout"><span class="label">How to start</span>fork returns <strong>0 in the child</strong> and the child's PID in the parent. <code>break</code> leaves the loop, so the child stops forking. A line after the loop runs in <em>every</em> process, <strong>the original too</strong>. exec replaces the program but keeps the <em>same PID</em>, and if it succeeds it never returns. Trap (syscall) → resumes at the <em>next</em> instruction. Fault → <em>re-runs</em> the same instruction. Interrupt → comes from outside, at any time.</p>
+<div class="quiz numeric" data-id="X1" data-answer="4"><p class="q">X1 How many x's are printed?</p><div class="why"><p>The parent forks 3 times. Each child breaks out and prints. The parent finishes the loop and prints too: 3 + 1 = <strong>4</strong>. (Your Quiz 5 Lesson 6 miss: you forgot the original's print.)</p></div></div>
+<div class="quiz" data-id="X2" data-answer="2"><p class="q">X2 <code>printf("A\n"); if (fork() == 0) { execl("/bin/echo", "echo", "B", NULL); printf("C\n"); } wait(NULL); printf("D\n");</code> prints…</p><ol class="opts"><li>A B C D</li><li>A B C D D</li><li>A B D</li><li>A C D</li></ol><div class="why"><p>The child's exec succeeds → echo prints B, and the child's old code (the C line and the rest) is gone, so C never prints. The parent waits, then prints D. Only the parent prints D, because the child became echo.</p></div></div>
+<div class="quiz" data-id="X3" data-answer="1"><p class="q">X3 After the OS handles a <strong>page fault</strong> by loading the page, execution resumes at…</p><ol class="opts"><li>the instruction after the faulting one</li><li>the faulting instruction, run again</li><li>the start of the page-fault handler</li><li>main, because the process restarts</li></ol><div class="why"><p>A fault re-runs the instruction, and this time the translation succeeds. A syscall (a trap) resumes at the <em>next</em> instruction instead.</p></div></div>
+<div class="quiz" data-id="X4" data-answer="0,2"><p class="q">X4 Select every operation that is <strong>privileged</strong> (kernel only).</p><ol class="opts"><li>writing the PTBR (CR3)</li><li>executing a syscall instruction</li><li>disabling interrupts</li><li>addq on two registers</li></ol><div class="why"><p>Changing the page-table base and turning off interrupts would let a user take over the machine → kernel only. A syscall is <em>how</em> the user asks the kernel for help, so users must be able to run it. addq is ordinary.</p></div></div>
+</section>
+
+<section data-topic="Struct alignment (real Q1, Quiz 4 material)">
+<h2>S6 · Dirent field order <span class="muted">(4 pts · 4 min)</span></h2>
+<pre><code>struct dirent_hdr {
+    uint8_t  type;
+    uint32_t ino;
+    uint8_t  namlen;
+    uint16_t reclen;
+};</code></pre>
+<p class="callout"><span class="label">How to start</span>Each field starts at a multiple of its own size: 1-byte fields anywhere, 2-byte fields at even offsets, 4-byte fields at multiples of 4. Put each field at the next legal offset, adding padding as needed. Then round the total size up to a multiple of the <em>largest</em> field. To make it smaller, list the fields from largest to smallest.</p>
+<div class="quiz numeric" data-id="Z1" data-answer="12"><p class="q">Z1 sizeof as written?</p><div class="why"><p>type @0 · 3 bytes of padding · ino @4–7 · namlen @8 · 1 byte of padding · reclen @10–11 → 12, already a multiple of 4 → <strong>12</strong>.</p></div></div>
+<div class="quiz numeric" data-id="Z2" data-answer="8"><p class="q">Z2 sizeof with the fields reordered ino, reclen, type, namlen?</p><div class="why"><p>ino @0–3 · reclen @4–5 · type @6 · namlen @7 → <strong>8</strong>, with no padding.</p></div></div>
+<div class="quiz" data-id="Z3" data-answer="3"><p class="q">Z3 Why can the reorder make scanning a directory faster?</p><ol class="opts"><li>the CPU reads fields in declared order</li><li>smaller fields are faster to compare</li><li>ino is used most, so it must go first</li><li>smaller records → fewer bytes and lines</li></ol><div class="why"><p>No padding → each entry is 4 bytes smaller → more entries fit in each block and cache line → fewer misses and reads. Swapping two fields of the <em>same</em> size changes nothing.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Send me your score and the question IDs you missed. If any explanation doesn't make sense, ask "explain for a beginner" and I'll go through it with the course's rules. More Unit 5 practice in your older lessons: <a href="../quiz5/0011-round-two-quiz-likely.html">Quiz 5 round two (59 Qs)</a> · <a href="../quiz5/0010-what-fits-in-a-pte.html">what fits in a PTE</a>.</p>
+<p class="muted">Read: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-smalltables.pdf">OSTEP ch. 20</a> (multi-level tables, S1) · <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-api.pdf">ch. 5</a> (fork/exec, S5). Cheat sheet: <a href="../../reference/0005-vm-cheatsheet.html">VM</a>. <a href="0017-exam-eve.html">← Lesson 17</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>
