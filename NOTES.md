@@ -176,3 +176,6 @@
 
 ## 2026-12-17 · Lesson 18 built (Quiz 5 redo)
 - Student asked to focus on Quiz 5 (final part can replace their 53%). final/0018 mirrors the 5 recalled real Q types (levels, permissions select-all, PT diagram, load-step order, dirent alignment) + fork/exec/traps. Ask for score.
+
+## 2026-12-17 · Exam-morning audio built
+- audio/exam-morning-script.txt → audio/mp3-exam-morning/ (12 tracks, ~64 min, full file 00-FULL). Built from L11–L18 misses + Quiz 5 types. make-audio.ps1 now takes -Script/-OutDir/-Album.

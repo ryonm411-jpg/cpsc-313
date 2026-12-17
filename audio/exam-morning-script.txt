@@ -1,0 +1,547 @@
+## 00 Intro: how to use this
+CPSC 313. The exam morning review. This is for the drive to the exam.
+
+This review is different from the first one. That one went through the course unit by unit. This one goes through the methods you will actually use tomorrow, and the exact traps that have cost you points in the last week. Every trap in here is one you actually fell into, in Lessons eleven through eighteen.
+
+You won't need paper. When I ask a question, I'll go quiet for a few seconds. Say the answer out loud. Then I'll give the answer and the reason. If you get it wrong, good. Better wrong in the car than wrong on the exam.
+
+Keep your eyes on the road. If a question needs too much thought, let it go. The answer is coming.
+
+One thing before we start. Your goal tomorrow is not perfection. Your goal is to collect the points you already know how to get. You have done the virtual memory chain nine out of nine. You fixed copy on write. You fixed the column order trap. You got the cache trace, the append question, the maximum file size, CPI, and two level AMAT right on the first try. Those are real skills. Tomorrow you just have to use them calmly.
+
+## 01 The three checks
+Track one. The three checks. This is the most important track, so it comes first.
+
+Almost every point you lost this week falls into one of three mistakes. So before you write down any final answer tomorrow, you ask three questions.
+
+Check one. Did I stop early?
+You found eleven bits per level, and stopped, when the question wanted the number of levels, which was three. You found eight index bits, and stopped, when the question wanted entries, which is two to the eight, two fifty six. You computed the total cycles, twenty one thousand, when the question wanted the average, so you had to divide by the number of accesses. You traced the stack down to the pop of percent R B P, and stopped, but ret pops one more time. Every one of those was right up to the last step. So always ask: is there one more step?
+
+Check two. Is this number from this question?
+In Lesson fifteen, you answered the no forwarding question with the forwarding number. In Lesson sixteen, you answered global miss rate with thirty, which was the L2 cost from the question before. When questions are chained, the number from the last question is sitting right there, and it is tempting. Ask: did I compute this number for this question?
+
+Check three. Is the unit right?
+Bits, entries, pages, bytes, blocks, kilobytes, cycles. The last words of the question tell you the unit. How many bits. How many entries. How many pages of page table. Size in K B. Read the last words, then look at your number.
+
+Let's practice. The question says: how many entries does the top level table use. You found the top level gets eight bits. What do you write?
+[pause 5]
+Two to the eight. Two hundred fifty six entries. Eight is bits. Two fifty six is entries.
+
+Another. You computed that a loop takes twenty thousand four hundred eighty cycles for one thousand and twenty four accesses. The question asks for the AMAT. What do you write?
+[pause 6]
+Twenty thousand four hundred eighty divided by one thousand twenty four, which is twenty. AMAT is an average per access. If your answer is in the thousands, you forgot to divide.
+
+Last one. After a function's ret, what is the last thing you must remember?
+[pause 4]
+Ret pops. It adds eight to the stack pointer. Don't stop at the last pop.
+
+## 02 The virtual memory chain
+Track two. The virtual memory chain. Virtual address, to TLB, to page table, to physical address, to cache. You're good at this. This track keeps it sharp.
+
+Step one. Split the virtual address. The offset bits are log base two of the page size. Four K B pages, twelve bits. Two fifty six byte pages, eight bits. Sixty four byte pages, six bits. One twenty eight byte pages, seven bits.
+
+Here's the trap. If the offset is a multiple of four bits, you can just drop hex digits. Twelve bits is three hex digits. Eight bits is two hex digits. But six bits or seven bits is not a whole number of hex digits. Then you must write the address out in binary and cut off the bits. Never drop two hex digits when the offset is six bits.
+
+What's left after the offset is the virtual page number, the V P N.
+
+Step two. The TLB. TLB sets equals entries divided by ways. Sixteen entries, four way, gives four sets. Four sets means two index bits. The index is the lowest bits of the V P N. The tag is everything above the index.
+
+Quick question. A TLB has eight entries and is two way set associative. How many index bits?
+[pause 5]
+Eight divided by two is four sets. Log two of four is two index bits.
+
+Step three. Look in that set for a matching tag, with valid equal to one. If the tag matches but valid is zero, that is a stale entry. It is a miss. It is not a fault. A TLB miss is never a fault by itself. On a miss, you walk the page table.
+
+Step four. The page walk. For a two level table, split the V P N into the level one index and the level two index. Read the level one entry, then the level two entry. If any entry along the way has valid zero, that's a page fault. The operating system takes over, loads the page, and then the instruction runs again.
+
+Step five. Build the physical address. The physical page number, followed by the same offset. The offset never changes. Translation only replaces the page number. If you ever get a physical address that's missing the offset, like your answer of hex 4 0 0 in Lesson fifteen, you dropped the offset. The right answer was hex 2 1 D: the P P N, hex zero eight, shifted over by six bits, plus the offset, hex 1 D.
+
+Step six. The cache. Split the physical address, not the virtual address. The lowest bits are the block offset. Next come the set index bits. The rest is the tag. In a two way cache, check both ways in the set.
+
+Step seven. Count memory references. A TLB hit: one reference, just the data. A TLB miss with a one level table: two references, one P T E plus the data. A TLB miss with a two level table: three references, two P T Es plus the data.
+
+Your turn. The TLB hits. How many memory references?
+[pause 4]
+One. Just the data. No page walk on a hit.
+
+The TLB misses, and the page table has two levels. How many references?
+[pause 4]
+Three. Level one entry, level two entry, the data.
+
+Now a full small one. Sixty four byte pages. The virtual address in binary ends in zero one one one zero one. What's the offset in hex?
+[pause 6]
+Six offset bits: zero one one one zero one. That's hex 1 D. Twenty nine.
+
+The page walk gives P P N hex zero eight. Write the physical address in hex.
+[pause 10]
+Zero eight in binary is zero zero one zero zero zero. Put the six offset bits after it: zero zero one zero zero zero, zero one one one zero one. Group by four from the right: one one zero one is D. zero zero zero one is 1. zero zero one zero is 2. Hex 2 1 D. Or in arithmetic: eight times sixty four is five twelve, which is hex 2 0 0, plus hex 1 D, is hex 2 1 D.
+
+One more thing about the TLB index and tag. In one question the TLB had a tag of hex 2 B sitting in the set, and the V P N was hex 2 B 7. It's tempting to say hit. But the tag is the V P N shifted right by the index bits. Hex 2 B 7 shifted right by two is hex A D. So the tag is A D, not 2 B. Always compute the tag. Never eyeball it.
+
+## 03 Page tables: levels, reach, size
+Track three. Page table sizes. This was on the real Quiz five, and the final can replace your Quiz five mark. So this is worth a lot.
+
+The levels recipe. Five steps.
+One. Offset bits equals log two of the page size.
+Two. Entries per table equals page size divided by P T E size. Bits per level equals log two of that.
+Three. V P N bits equals virtual address bits minus offset bits.
+Four. Divide V P N bits by bits per level. If they ask how many levels can each fill exactly one page, round down, and whatever's left is unused bits. If they ask how many levels are needed to cover the address, round up.
+Five. Answer in the unit they asked.
+
+Let's do one. Forty eight bit virtual address. Sixteen K B pages. Eight byte P T Es. What's the offset?
+[pause 5]
+Sixteen K is two to the fourteen. Fourteen bits.
+
+Entries per table?
+[pause 5]
+Sixteen K divided by eight is two thousand forty eight. That's two to the eleven. Eleven bits per level.
+
+V P N bits?
+[pause 4]
+Forty eight minus fourteen is thirty four.
+
+How many levels can each fill exactly a page, and how many bits are unused?
+[pause 8]
+Thirty four divided by eleven is three, remainder one. Three levels, one unused bit. Don't stop at eleven. Eleven is bits per level. The question wants levels.
+
+Now a round up one. Thirty two bit virtual address, eight K B pages, four byte P T Es. How many levels are needed?
+[pause 10]
+Offset thirteen. Eight K over four is two thousand forty eight, so eleven bits per level. V P N is thirty two minus thirteen, nineteen. Nineteen over eleven is one point seven. Round up: two levels. Not three. One level covers eleven bits. The second level covers the other eight.
+
+And how many entries does that top level table actually use?
+[pause 5]
+Eight bits. Two to the eight. Two hundred fifty six entries. Bits to entries: two to the power.
+
+Next: reach. Reach means how much memory something maps. A leaf P T E maps one page. An entry one level up points to a whole leaf table, so it maps entries times page size. Keep multiplying as you go up.
+
+Thirty nine bit address, four K B pages, eight byte P T Es, three levels. How much does one middle level entry map?
+[pause 8]
+A leaf table has four K over eight, five hundred twelve entries. Each maps four K B. Five twelve times four K is two thousand forty eight K B. Two M B.
+
+And one top level entry?
+[pause 5]
+Five twelve times two M B, which is one G B. And the whole top level table maps five twelve G B, which is two to the thirty nine, the whole address space.
+
+Next: pages of page table. This means the physical pages that hold the tables themselves. Count one for the level one table, always. Then one level two table for each different level one index the process uses. For a thirty two bit address split ten, ten, twelve, the level one index is the address shifted right by twenty two. Every level one slot covers four M B, which is hex zero zero four, followed by five zeros.
+
+A process uses hex zero zero four zero zero zero zero zero up to hex zero zero B F F F F F. How many level two tables does that range need?
+[pause 8]
+The start, shifted right by twenty two, is one. The end is two. Indices one and two. Two level two tables. It's eight M B, and each table covers four M B.
+
+The same process also uses one page at hex one zero zero zero zero zero zero zero, and one page at hex B F F F F zero zero zero. Total pages of page table?
+[pause 10]
+Hex one followed by seven zeros, shifted right by twenty two, is sixty four. A new index. B F F F F zero zero zero shifted is seven sixty seven. Another new index. So: one level one table, plus two, plus one, plus one. Five.
+
+Flat page table size. Entries equal two to the V P N bits. Multiply by the P T E size. Thirty two bit address, four K B pages, four byte P T Es: twenty V P N bits, two to the twenty entries, times four bytes, is four M B. Don't answer the number of entries when they ask for the size.
+
+Physical page number bits. Log two of physical memory, minus the offset. Two G B of memory is two to the thirty one. Four K B pages, offset twelve. P P N is nineteen bits. If the P T E is thirty two bits, there are thirty two minus nineteen, thirteen bits left for flags.
+
+## 04 Permissions, faults, and the diagram
+Track four. Permissions and faults. Also from the real Quiz five.
+
+Every page table entry has bits. V for valid. U for user. R for read. W for write. X for execute.
+
+Check them in order. First V. If valid is zero, that's a page fault. Then U. If you're in user mode and U is zero, that's a protection fault. The kernel ignores U. Then the access bit. Reading data, like M R movq, pop, or ret, needs R. Writing data, like R M movq, push, or call, needs W. Fetching code, like jumping to an address, needs X.
+
+And remember: R R movq and the O P q instructions like add and sub never touch memory. They always work.
+
+One more course rule, from Tutorial ten. Read only stays read only, even for the kernel. A kernel write to a page with W equal zero still faults.
+
+Try one. User mode. The page has V one, U one, R one, W zero, X one. Which of these work: jump to that address, M R movq from it, R M movq to it, and R R movq?
+[pause 10]
+Jump works, because X is one. M R movq works, because R is one. R M movq faults, because W is zero. R R movq works, because it never touches memory.
+
+Another. User mode, M R movq from a page with V one, U zero, R one.
+[pause 5]
+Protection fault. U is zero, so user mode can't touch it, even though R is one.
+
+Same page, but now in kernel mode.
+[pause 4]
+It works. The kernel ignores U.
+
+And a page that's valid in the page table but not in the TLB?
+[pause 5]
+TLB miss, walk the table, then it works if the bits allow it. A miss is not a fault.
+
+What happens after a page fault is handled?
+[pause 5]
+The same instruction runs again. A fault reruns the instruction. A trap, like a system call, returns to the next instruction. An interrupt comes from outside, like a timer, at any time.
+
+Which of these are privileged: writing the page table base register, executing a system call instruction, disabling interrupts, or add q?
+[pause 8]
+Writing the page table base register, and disabling interrupts. Those are kernel only. A system call is how a user asks the kernel for help, so users can run it. Add q is ordinary.
+
+Now, the diagram questions. You get a page table with arrows to physical pages. For each read: take the V P N, follow the arrow, replace the page number with the P P N, keep the offset. If there's no arrow, valid zero, page fault. If it's a user read and U is zero, protection fault.
+
+Counting questions. How many physical pages does the machine have? That's two to the P P N bits. It's about hardware. How many physical pages are in use? Count the different P P Ns that arrows land on. If two arrows land on the same box, count it once. How many virtual pages are mapped? Count the valid entries with arrows.
+
+If two virtual pages point to the same physical page, that's sharing. A write through one virtual address is visible through the other.
+
+Finally, the order of steps for a load. Say it with me. Split the virtual address. Look up the TLB. On a miss, walk the page table from the page table base register. Check the permission bits. Build the physical address. Look in L one. On a miss, look in L two. Put the value in the register. And two things never happen on a normal load: a page fault handler, when the P T E is valid, and translating a physical address back to virtual. Registers only ever hold virtual addresses.
+
+## 05 Processes: fork, exit, exec, offsets
+Track five. Processes. You missed fork and file offset questions several times, so go slowly here.
+
+Rule one. Fork returns zero in the child, and the child's process I D in the parent. The child starts right after the fork, with copies of all the variables.
+
+Rule two. For every line of code, ask: who reaches this line? A line after a loop, with no if around it, runs in every process that's still alive. Including the original.
+
+Rule three. Exit stops a process right there. A child that calls exit never reaches the lines after.
+
+Here's the one you missed. A loop for i from zero to two. Inside, if fork equals zero, write c, then exit. After the loop, write p. How many processes, and how many bytes?
+[pause 10]
+Each child writes c and exits right away. Only the parent keeps looping. So the parent forks three times. Four processes. Three c's, and only the parent writes p. Four bytes.
+
+Now take the exit away. How many bytes?
+[pause 10]
+Now every child keeps looping and forking. Two to the three, eight processes. Seven of them were created by a fork and each wrote one c. All eight write p. Seven plus eight, fifteen.
+
+Now the break version. For i from zero to two, if fork equals zero, break. Then print x. How many x's?
+[pause 8]
+Each child breaks out and prints once. The parent finishes the loop and prints once too. Three plus one, four. You once forgot the parent's print. Don't forget the original.
+
+Exec. Exec replaces the program. It keeps the same process I D. If it succeeds, it never returns. So any line right after exec, in the same branch, never runs.
+
+Wait. Wait blocks until a child finishes. That fixes the order of output.
+
+Now file offsets. This is the big one. You've missed it four times.
+
+If you call open once, before fork, then the parent and child share one open file entry. That means they share one offset. When the child writes two bytes, the parent's offset moves too. So their writes pile up one after another. Nothing is overwritten.
+
+If each process calls open on its own, each gets its own open file entry, with its own offset starting at zero. Without O append, they all write at offset zero, on top of each other.
+
+Try it. Open once. Write a b. Fork. The child writes c d and exits. The parent waits, then seeks to offset one and writes X. What's in the file?
+[pause 10]
+After a b, the offset is two. The child writes c d at the shared offset two. File is a b c d, offset four. The parent seeks to one and writes X. File is a X c d.
+
+Same thing, but the child opens the file on its own and writes c d.
+[pause 10]
+The child's new open starts at zero. c d overwrites a b. File is c d. The parent seeks to one, writes X. File is c X.
+
+Last, copy on write. After fork, normal memory, like globals and the heap, is shared read only. The first write by either process faults and gets a private copy. And this happens for each process's first write, the parent's too. A region made with M map shared, before the fork, stays truly shared, so both see each other's writes.
+
+The child sets a global x to seven and a shared mapped value to seven. What does the parent see?
+[pause 6]
+The parent still sees x equals five, because the child wrote its own copy. The parent sees the shared value as seven.
+
+## 06 File systems
+Track six. File systems.
+
+Opening a file. For every directory on the path, read its inode, then its data blocks. If a directory has three blocks and the name is in the third, read all three. At the end, read the file's inode, and stop. Open never reads the file's data.
+
+How many disk reads to open slash home slash ana slash notes slash q dot t x t, where home has three blocks and everything else has one?
+[pause 12]
+Root inode and root data, two. Home inode and three home blocks, six. Ana inode and data, eight. Notes inode and data, ten. The file's inode, eleven.
+
+Reading a byte. The logical block number is the offset divided by the block size, rounded down. Subtract the direct pointers. If what's left is less than p, the number of pointers per block, it's in the single indirect block. Otherwise subtract p again, and it's in the double indirect block.
+
+Counting reads for a read call: the inode is already in memory from open. Count each index block you go through, plus the data block. Skip anything already cached. If the block is already cached, it costs zero. Always find the block number before you count.
+
+Block size two K B, ten direct pointers, four byte pointers. Offset thirty thousand. Which block number, and where?
+[pause 10]
+Thirty thousand divided by two thousand forty eight is fourteen point something. Block fourteen. Minus ten directs is four. p is two thousand forty eight over four, five twelve. Four is less than five twelve, so it's the single indirect block, entry four. Two disk reads if nothing is cached: the single indirect block, then the data.
+
+Growing a file. A file is exactly forty thousand nine hundred sixty bytes, with four K B blocks and ten direct pointers. You add one byte. How many new blocks get allocated?
+[pause 10]
+Forty thousand nine sixty divided by four ninety six is exactly ten. So the new byte is in block ten. The directs are blocks zero to nine, so they're full. Block ten is the first single indirect entry, and the single indirect block doesn't exist yet. Allocate the indirect block and the data block. Two.
+
+Maximum file size. Count the blocks first: directs, plus p, plus p squared. Then multiply by the block size. Four K B blocks, four byte pointers, ten directs: p is one thousand twenty four. Ten plus one thousand twenty four plus about a million blocks, times four K B, is about four G B.
+
+Link counts. A file's link count is the number of hard link names that point to its inode. A new file starts at one. Each hard link adds one. A symbolic link adds nothing, because it's a separate little file that stores a path.
+
+A directory's link count is two, plus one for each subdirectory. Two because of its own name in its parent, and its own dot entry. Each subdirectory adds one because of that subdirectory's dot dot entry. Files inside don't count.
+
+Directory slash a contains subdirectories b and c, and a file f. What's the link count of a?
+[pause 6]
+Two plus two subdirectories. Four. The file doesn't count.
+
+The file f has one hard link and one symbolic link pointing to it. What's its link count?
+[pause 5]
+Two. The original name plus the hard link. The symbolic link doesn't count.
+
+Now remove f. Does the hard link still work? Does the symbolic link?
+[pause 6]
+The hard link works, because the inode's count went from two to one, so the data survives. The symbolic link fails. It stores the path slash a slash f, which no longer exists. It's dangling.
+
+And one more: if a process has a file open, and you unlink it, the process can still read it. The data is freed only when the link count is zero and nobody has it open.
+
+## 07 Caches
+Track seven. Caches.
+
+Split the address. Block offset bits are log two of the block size. Set bits are log two of the number of sets. The rest is the tag. Sets equals cache size divided by block size, divided by the ways.
+
+Loop order. Row order, where the inner loop goes along a row, walks forward through memory. So misses equal lines touched, which is the array size divided by the block size.
+
+Column order, where the inner loop goes down a column, jumps a whole row each time. Ask: how many rows fit in the cache? Cache size divided by bytes per row. If fewer rows fit than the array has rows, rows collide, and every single access misses.
+
+A thirty two by thirty two array of doubles, thirty two byte blocks, a two K B cache. Row order misses?
+[pause 8]
+The array is thirty two times thirty two times eight, eight thousand one hundred ninety two bytes. Divided by thirty two, two fifty six misses. Every block misses once.
+
+Column order, two K B cache?
+[pause 8]
+A row is two fifty six bytes. Two K B holds eight rows. The array has thirty two rows. Rows collide. Every access misses: one thousand twenty four.
+
+Now double the cache to four K B. Column order?
+[pause 6]
+Still one thousand twenty four. Sixteen rows fit, but you need thirty two. A bigger cache only helps once all the rows fit.
+
+The triangle. Only a loop where j starts at i is a triangle. With four doubles per block, rows come in groups of four that touch the same number of blocks: eight, then seven, down to one. Four times thirty six, one forty four. Don't forget the times four.
+
+Cache traces with L R U. Keep each set in order, most recently used first. Every access, hit or miss, makes that line most recently used. When a set is full, evict the least recently used. Not the oldest loaded. That's F I F O, and it's wrong here.
+
+Write back. A write sets the dirty bit. When a dirty line is evicted, that's one write back. A clean line is just dropped. So count write backs only when a dirty line leaves. You answered three once, counting every eviction. The answer was one.
+
+Write through, no write allocate. Every write goes straight to memory. A write miss does not load the line. Lines are never dirty.
+
+AMAT. If the miss penalty is additional, AMAT equals hit time plus miss rate times penalty. If the question says a miss takes X cycles in total, AMAT equals hit rate times hit time, plus miss rate times X. And AMAT is an average. Never answer in thousands.
+
+Two level AMAT. Work from the inside out. L two's average cost equals L two time plus L two's local miss rate times the memory penalty. Then AMAT equals L one hit time plus L one miss rate times that cost.
+
+L one: one cycle, ten percent misses. L two: ten more cycles, twenty percent local misses. Memory: a hundred more cycles. AMAT?
+[pause 10]
+L two cost: ten plus point two times a hundred, thirty. AMAT: one plus point one times thirty, four.
+
+Global L two miss rate?
+[pause 5]
+Point one times point two. Point zero two. Not thirty. Thirty was the L two cost.
+
+Miss types. Cold: first time ever. Capacity: the cache is too small, even if fully associative. Conflict: it would have hit in a fully associative cache of the same size. Two blocks fought over one set.
+
+Locality. Using the same address again is temporal. Using neighbouring addresses is spatial.
+
+Coherence. A read makes you S. In M E S I, a read makes you E if nobody else has it. A write makes you M, and everyone else I. And the course rule: in M S I, when another core reads a block you hold in M, you write it back and drop to I. In M E S I, you drop to S. E to M on a write is silent.
+
+Three cores. P zero reads, P one reads, P zero writes, P one reads. Course M S I states?
+[pause 10]
+After P zero writes: M, I, I. When P one reads, P zero writes back and drops to I. P one becomes S. So: I, S, I.
+
+## 08 Pipelining
+Track eight. Pipelining.
+
+Counting cycles. Cycles equals instructions plus stalls plus squashed cycles plus four. The four is the pipeline fill. A mispredicted branch costs two squashed cycles. A ret costs three.
+
+Without forwarding, an instruction that reads a register written one instruction back stalls three cycles. Two back, two. Three back, one. Four or more back, zero.
+
+With forwarding, only one case stalls: a load, followed right away by an instruction that uses the loaded value. One stall.
+
+So, a loop runs two times. Each iteration: load into r a x, add r a x to r b x, sub, jump if not equal. Plus two setup instructions and a halt. How many instructions?
+[pause 6]
+Two plus four times two plus halt. Eleven.
+
+No forwarding. Add reads r a x one back from the load. Stalls per iteration?
+[pause 4]
+Three. Two iterations, six.
+
+The branch is predicted taken. It's taken once, then falls through once. Total cycles, no forwarding?
+[pause 8]
+Eleven instructions, plus six stalls, plus two for the one mispredict, plus four. Twenty three. You once wrote nineteen, the forwarding answer. With forwarding, only one load use stall per iteration: eleven plus two plus two plus four, nineteen.
+
+CPI from a mix. CPI equals one plus the sum of: fraction of instructions with that hazard, times the bubbles. Multiply every fraction in the chain.
+
+Twenty percent loads, half followed by a use. Fifteen percent branches, forty percent mispredicted. Five percent ret. CPI?
+[pause 12]
+Load use: point two times point five times one, point one. Branches: point one five times point four times two, point one two. Ret: point zero five times three, point one five. One plus point one plus point one two plus point one five. One point three seven.
+
+Speedup. Speedup equals old time divided by new time. Time is instructions times CPI times cycle time. If the clock cycle gets twenty percent shorter, multiply by point eight. Don't divide by one point two.
+
+And give exactly the decimals they ask for. One point one four nine is not one point one four.
+
+Amdahl. New time equals old time times the sum of each fraction divided by its speedup. If something runs at point eight times the speed, divide by point eight. It gets slower.
+
+## 09 Y86 and the stack
+Track nine. Y86 encoding and the stack.
+
+Instruction sizes. Halt and nop: one byte. R R movq, O P q, push, pop: two bytes. I R movq, R M movq, M R movq: ten bytes. Jumps and call: nine bytes. Ret: one byte.
+
+Add them up in decimal, then convert to hex once. In Lesson sixteen, you added ten, ten, two, nine, nine, and got the wrong hex. Ten plus ten plus two plus nine plus nine is forty. Forty is hex two eight. So starting from hex one zero zero, the label is at hex one two eight.
+
+Register numbers. R A X zero. R C X one. R D X two. R B X three. R S P four. R B P five. R S I six. R D I seven. No register is F.
+
+Jump codes. J M P zero. J L E one. J L two. J E three. J N E four. J G E five. J G six.
+
+Constants are eight bytes, little endian. The lowest byte comes first. So jump if less or equal to hex one two eight is seven one, then two eight, zero one, then six bytes of zeros.
+
+For M R movq and R M movq, r A is the data register and r B is the base register. M R movq eight from r b x into r a x: five zero, then zero three, then the displacement eight, as eight little endian bytes.
+
+Now the stack. It grows down. Push and call: subtract eight first, then store. Pop and ret: load, then add eight.
+
+Call pushes the return address. That's the address of the call, plus nine.
+
+Your turn. R S P is hex three zero zero zero. Main pushes r s i, pushes r d i, then calls h, at hex four eight zero. Where's the return address stored?
+[pause 10]
+Push r s i: hex two F F eight. Push r d i: hex two F F zero. Call: hex two F E eight. The value stored there is hex four eight nine.
+
+H pushes r b p, then copies r s p into r b p. What's r b p?
+[pause 6]
+Hex two F E zero.
+
+What's at sixteen of r b p, and at twenty four of r b p?
+[pause 8]
+Sixteen of r b p is hex two F F zero, which holds r d i, the last argument pushed. Twenty four is hex two F F eight, which holds r s i. The frame map: zero of r b p is the old r b p. Eight is the return address. Sixteen and up are the arguments.
+
+After h pops r b p and returns, where is r s p?
+[pause 8]
+Pop r b p: hex two F E eight. Ret: hex two F F zero. Not three zero zero zero. Main's two arguments are still on the stack.
+
+## 10 Rapid fire
+Track ten. Rapid fire. Short questions, short answers. Say them out loud.
+
+Offset bits for sixty four byte pages?
+[pause 3]
+Six.
+
+Can you drop two hex digits for the offset with sixty four byte pages?
+[pause 3]
+No. Six bits. Use binary.
+
+A TLB entry has the right tag but valid zero. Hit, miss, or fault?
+[pause 3]
+Miss.
+
+Memory references for a TLB hit?
+[pause 3]
+One.
+
+Memory references for a TLB miss with a one level table?
+[pause 3]
+Two.
+
+Does open read the file's data?
+[pause 3]
+No. Just the path, and the file's inode.
+
+Link count of a directory with three subdirectories and five files?
+[pause 4]
+Five. Two plus three.
+
+A symlink's target is deleted. Does the symlink work?
+[pause 3]
+No. It's dangling.
+
+A write back cache evicts a clean line. Is that a write back?
+[pause 3]
+No. Only dirty lines are written back.
+
+L R U: does a hit change the order?
+[pause 3]
+Yes. Every access makes the line most recently used.
+
+Course M S I: a core holds M, another core reads. What does the first core become?
+[pause 3]
+I.
+
+In M E S I?
+[pause 3]
+S.
+
+Cycles formula?
+[pause 4]
+Instructions plus stalls plus squashed plus four.
+
+Mispredict cost?
+[pause 3]
+Two.
+
+Ret cost?
+[pause 3]
+Three.
+
+Load use with forwarding?
+[pause 3]
+One.
+
+No forwarding, the value was written one instruction back?
+[pause 3]
+Three stalls.
+
+Twenty percent shorter clock: multiply by what?
+[pause 3]
+Point eight.
+
+Call at hex two zero zero. Return address?
+[pause 3]
+Hex two zero nine.
+
+Push: add or subtract?
+[pause 3]
+Subtract eight, then store.
+
+Fork in a loop of three, children exit right away. Processes?
+[pause 3]
+Four.
+
+No exit, children keep looping. Processes?
+[pause 3]
+Eight.
+
+Open once before fork. Do parent and child share the offset?
+[pause 3]
+Yes.
+
+Separate opens without O append. What happens to the writes?
+[pause 3]
+They overwrite each other at offset zero.
+
+After fork, the child writes a global. Does the parent see it?
+[pause 3]
+No. Copy on write gives the child its own copy.
+
+Does the parent's first write after fork also fault?
+[pause 3]
+Yes. Each process's first write faults.
+
+Exec succeeds. Does the line after it run?
+[pause 3]
+No. Exec never returns on success.
+
+A page fault is handled. What runs next?
+[pause 3]
+The same instruction, again.
+
+User mode, U equals zero. What happens?
+[pause 3]
+Protection fault.
+
+Kernel writes to a read only page?
+[pause 3]
+It still faults.
+
+Two G B of memory, four K B pages. P P N bits?
+[pause 4]
+Nineteen.
+
+Levels needed: nineteen V P N bits, eleven bits per level?
+[pause 4]
+Two. Round up.
+
+Eight bits of index. How many entries?
+[pause 3]
+Two fifty six.
+
+Global miss rate: L one misses five percent, L two local forty percent?
+[pause 4]
+Point zero two.
+
+AMAT, hit two, miss rate ten percent, additional penalty fifty?
+[pause 4]
+Seven.
+
+## 11 In the exam room
+Track eleven. The game plan for the exam room.
+
+You have one hundred thirty minutes. You get the crowd sourced sheet and a base conversion calculator. Use the calculator for every hex conversion. It's free accuracy.
+
+Step one. When you get the exam, take one minute to look through all of it. Find the questions that look like the ones you've done: the virtual memory chain, page table sizes, permissions, fork and offsets, link counts, cache traces, AMAT, CPI, the stack. Do those first. Collect those points while your head is fresh.
+
+Step two. Spend about one minute per mark. If you're stuck for three minutes, mark it, move on, and come back.
+
+Step three. When you see a term you've never heard of, don't panic. Ask: what does this count, and which method of mine uses those things? Effective access time is just AMAT for translation. TLB reach is entries times page size. Reference count is link count. Write down the method and the steps you know. Partial marks are real. A blank gets zero.
+
+Step four. Before every answer, the three checks. Did I stop early? Is this number from this question? Is the unit right?
+
+Step five. Show your work on chained questions. If you get step two wrong but do steps three to five correctly with your wrong number, you can often still get partial marks.
+
+Last thing. You've done a lot this week. Lesson after lesson, hundreds of questions. You know these methods. Tomorrow you just have to use them, one step at a time.
+
+Breathe. Read the question twice. You've got this. Good luck.
