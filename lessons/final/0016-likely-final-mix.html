@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Likely-Final Mix: The Topics You Haven't Chained Yet</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 16</div>
+  <h1>Likely-Final Mix</h1>
+  <p class="subtitle">Lessons 14 and 15 drilled the same chains twice. This set covers the final-exam question types those lessons <em>didn't</em> chain: a VM chain with a one-level table, a 2-way cache and a page fault; a write-back cache trace with LRU and dirty evictions; an MSI/MESI trace; hard links vs. symlinks and appending a block; CPI with a hazard mix; y86 encoding; two-level AMAT; and file offsets one more time. About 65% is post-midterm and 35% cumulative. Every scenario starts with a <strong>"How to start"</strong> box, and the explanations go step by step. About 70 minutes.</p>
+</header>
+
+<p class="callout"><span class="label">Rules</span>Write the trace on paper first. Before every answer, check the sign, that you counted everything, and the unit. If an explanation doesn't make sense, paste the ID here and ask "explain for a beginner".</p>
+
+<section data-topic="VM · one-level table, 2-way cache, fault">
+<h2>S1 · Three loads, one-level page table <span class="muted">(12 pts · 11 min)</span></h2>
+<p>14-bit VA, 12-bit PA, <strong>128-byte pages</strong>. TLB: 8 entries, 2-way. <strong>One-level</strong> page table. Cache: <strong>2-way</strong> set associative, 8 sets, 16-byte lines.</p>
+<pre><code>TLB set 1: (tag 0x15, PPN 0x02, v 1)  (tag 0x05, PPN 0x1c, v 0)
+TLB set 2: (tag 0x0d, PPN 0x13, v 1)  (tag 0x1b, PPN 0x07, v 1)
+TLB set 3: (tag 0x0f, PPN 0x11, v 1)  (tag 0x00, PPN 0x00, v 0)
+Page table: [0x15] → PPN 0x0a, v 1     [0x36] → PPN 0x13, v 1     [0x7f] → –, v 0
+Cache set 3, way 0: v 1, tag 0x13, bytes 0x0–0xf: 00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff
+Cache set 3, way 1: v 0, tag 0x0a</code></pre>
+<p class="callout"><span class="label">How to start</span>1. Offset = log₂(128) = <strong>7 bits</strong>, which isn't a whole number of hex digits. Write the VA as 14 binary bits and cut off the last 7.<br>2. VPN = the top 7 bits. TLB sets = 8 ÷ 2 = 4 → index = the VPN's last 2 bits, tag = the other 5.<br>3. A TLB hit needs the tag <em>and</em> v = 1. On a miss, a one-level table means <strong>one</strong> PTE read (PT[VPN]). If that PTE is invalid → page fault.<br>4. PA = PPN bits followed by the 7 offset bits. Cache: offset 4 bits, set 3 bits, tag = the rest. In a 2-way set, check <em>both</em> ways.</p>
+<p>Load 1: <strong>VA 0x1b3e</strong>.</p>
+<div class="quiz" data-id="A1" data-answer="2"><p class="q">A1 VPN, TLB set, TLB tag?</p><ol class="opts"><li>VPN 0x1b, set 3, tag 0x06</li><li>VPN 0x36, set 0, tag 0x1b</li><li>VPN 0x36, set 2, tag 0x0d</li><li>VPN 0x6c, set 0, tag 0x1b</li></ol><div class="why"><p><strong>Step 1:</strong> 0x1b3e = 01 1011 0011 1110 (14 bits). <strong>Step 2:</strong> the last 7 bits are 0111110 = offset 0x3e, and the top 7 are 0110110 = <strong>VPN 0x36</strong>. <strong>Step 3:</strong> the VPN's last 2 bits are 10 = set 2, and the rest is 01101 = tag 0x0d. <em>Trap:</em> taking off 2 hex digits would give 0x1b, which is wrong because the offset is 7 bits.</p></div></div>
+<div class="quiz numeric text" data-id="A2" data-answer="9be"><p class="q">A2 TLB set 2 has tag 0x0d, v 1 → hit. PA (hex)?</p><div class="why"><p>PPN 0x13 = 10011. Put the offset 0111110 after it: 10011 0111110 = 1001 1011 1110 = <strong>0x9be</strong>. (In arithmetic: 0x13 × 128 + 0x3e.)</p></div></div>
+<div class="quiz numeric text" data-id="A3" data-answer="ee"><p class="q">A3 Byte returned (hex), or "miss"?</p><div class="why"><p>0x9be = 1001 1011 1110 → offset = the last 4 bits = 0xe, set = the next 3 bits = 011 = 3, tag = the top 5 bits = 10011 = 0x13. Set 3 way 0 has tag 0x13 and v 1 → a hit. Byte 0xe = <strong>ee</strong>.</p></div></div>
+<p>Load 2: <strong>VA 0x0abc</strong>.</p>
+<div class="quiz" data-id="A4" data-answer="1"><p class="q">A4 TLB result?</p><ol class="opts"><li>Hit: tag 0x15 is in set 1</li><li>Miss: set 1's 0x05 is invalid</li><li>Hit: tag 0x05 is in set 1</li><li>Fault: set 1's 0x05 is invalid</li></ol><div class="why"><p>0x0abc = 00 1010 1011 1100 → VPN 0010101 = 0x15, set 01 = 1, <strong>tag 00101 = 0x05</strong>. Set 1 has tag 0x05, but v = 0 → miss. <em>Trap 1:</em> tag 0x15 matches the VPN, not the tag. <em>Trap 2:</em> a TLB miss isn't a fault; next, read the page table.</p></div></div>
+<div class="quiz numeric text" data-id="A5" data-answer="53c"><p class="q">A5 PT[0x15] → PPN 0x0a. PA (hex)?</p><div class="why"><p>01010 followed by 0111100 = 0101 0011 1100 = <strong>0x53c</strong>.</p></div></div>
+<div class="quiz" data-id="A6" data-answer="3"><p class="q">A6 Cache result, which way is filled, and total memory references for load 2?</p><ol class="opts"><li>Hit in way 1, 2 references</li><li>Miss, evicts way 0, 3 references</li><li>Miss, fills way 1, 3 references</li><li>Miss, fills way 1, 2 references</li></ol><div class="why"><p>0x53c → offset 0xc, set 011 = 3, tag 01010 = 0x0a. Way 1 has tag 0x0a but v = 0 → <strong>miss</strong>. The fill goes into the invalid way 1, so nothing is evicted. References: <strong>1 PTE (one-level table) + 1 data = 2</strong>. A two-level table would make it 3.</p></div></div>
+<p>Load 3: <strong>VA 0x3f80</strong>.</p>
+<div class="quiz" data-id="A7" data-answer="0"><p class="q">A7 What happens?</p><ol class="opts"><li>TLB miss, then a page fault</li><li>TLB hit in set 3, PPN 0x11</li><li>Page fault before the TLB check</li><li>TLB miss, then a cache miss</li></ol><div class="why"><p>0x3f80 = 11 1111 1000 0000 → VPN 1111111 = 0x7f, set 11 = 3, tag 11111 = 0x1f. Set 3 holds 0x0f and 0x00, so there's no match → TLB miss. PT[0x7f] has v = 0 → <strong>page fault</strong>. The OS loads the page, updates the PTE, and the instruction is <em>re-run</em>.</p></div></div>
+<div class="quiz numeric" data-id="A8" data-answer="128"><p class="q">A8 Size of this process's one-level page table in bytes, with 1-byte PTEs?</p><div class="why"><p>There are 7 VPN bits → 2⁷ = <strong>128</strong> entries × 1 B. The rule is the same as always: entries = 2^(VPN bits).</p></div></div>
+</section>
+
+<section data-topic="Caches · write-back LRU trace">
+<h2>S2 · A write-back cache trace <span class="muted">(10 pts · 9 min)</span></h2>
+<p>A tiny cache: <strong>2 sets, 2-way, 16-byte lines, LRU, write-back, write-allocate</strong>. It starts empty. Address bits: offset = the last 4 bits, set = bit 4, tag = the rest (addr ≫ 5).</p>
+<pre><code>R 0x00   W 0x14   R 0x24   W 0x08   R 0x40   R 0x1c   R 0x2c   W 0x60   R 0x04</code></pre>
+<p class="callout"><span class="label">How to start</span>Make a table with one row per access and columns <em>set | tag | hit/miss | evicted (dirty?)</em>. For each access: set = (addr ≫ 4) &amp; 1, tag = addr ≫ 5. Keep each set's two lines in LRU order: <strong>every access, hit or miss, makes that line the most recently used</strong>. A write sets the dirty bit (write-allocate: a write miss loads the line first). When a dirty line is evicted, that's one write-back to memory.</p>
+<div class="quiz" data-id="B1" data-answer="2"><p class="q">B1 Set and tag of 0x24?</p><ol class="opts"><li>set 1, tag 0x02</li><li>set 0, tag 0x02</li><li>set 0, tag 0x01</li><li>set 1, tag 0x01</li></ol><div class="why"><p>0x24 = 0010 0100. Bit 4 = 0 → set 0. 0x24 ≫ 5 = 1 → tag 0x01. (Don't read the set from the hex digit: bit 4 is the <em>lowest</em> bit of the second hex digit.)</p></div></div>
+<div class="quiz" data-id="B2" data-answer="1"><p class="q">B2 R 0x40 misses in set 0. Which block does it evict?</p><ol class="opts"><li>0x00–0x0f, the oldest block loaded</li><li>0x20–0x2f, the least recently used</li><li>0x10–0x1f, the dirty block in set 1</li><li>Nothing, because set 0 still has room</li></ol><div class="why"><p>Set 0 so far: R 0x00 (tag 0) → R 0x24 (tag 1) → <strong>W 0x08 hits tag 0</strong>, which makes it most recently used. So the LRU block is tag 1 = 0x20–0x2f, and it's clean. <em>Trap:</em> "oldest loaded" is FIFO, but LRU counts the 0x08 hit.</p></div></div>
+<div class="quiz numeric" data-id="B3" data-answer="7"><p class="q">B3 Total misses for the 9 accesses?</p><div class="why"><p>miss, miss, miss, <strong>hit</strong> (0x08 is in the same block as 0x00), miss, <strong>hit</strong> (0x1c is in the same block as 0x14), miss, miss, miss → <strong>7</strong>.</p></div></div>
+<div class="quiz numeric" data-id="B4" data-answer="1"><p class="q">B4 Write-backs to memory during the trace?</p><div class="why"><p>R 0x2c evicts tag 0 (dirty because of W 0x08) → write-back 1. W 0x60 evicts tag 2 (clean). R 0x04 evicts tag 1 (clean, just reloaded by a read). Total = <strong>1</strong>.</p></div></div>
+<div class="quiz numeric" data-id="B5" data-answer="2"><p class="q">B5 How many dirty lines are left in the cache at the end?</p><div class="why"><p>Set 0: tag 3 (0x60, written → dirty) and tag 0 (0x04, reloaded by a read → clean). Set 1: tag 0 (0x14, written, never evicted → dirty). Total = <strong>2</strong>. They'll be written back later, when they're evicted.</p></div></div>
+</section>
+
+<section data-topic="Coherence · MSI vs MESI">
+<h2>S3 · Coherence trace <span class="muted">(6 pts · 6 min)</span></h2>
+<p>Three cores P0, P1, P2, one block X, every cache starts I. The steps: <strong>(1) P0 reads, (2) P1 reads, (3) P0 writes, (4) P1 reads, (5) P2 writes, (6) P0 reads.</strong></p>
+<p class="callout"><span class="label">How to start</span>Make a table: one row per step, columns P0 | P1 | P2. Course rules: a <strong>read</strong> makes you S (in MESI: E if nobody else has it). A <strong>write</strong> makes you M and makes everyone else I. In the <strong>course's MSI</strong>, when another core reads a block you hold in M, you write it back and go to <strong>I</strong>. In MESI you go to <strong>S</strong>. E → M on a write is silent (no bus message).</p>
+<div class="quiz" data-id="M1" data-answer="3"><p class="q">M1 Course MSI: states (P0, P1, P2) after step 4?</p><ol class="opts"><li>(S, S, I)</li><li>(M, S, I)</li><li>(I, M, I)</li><li>(I, S, I)</li></ol><div class="why"><p>(1) S,I,I (2) S,S,I (3) P0 writes → M,I,I (4) P1 reads, so P0's M block is written back and P0 → <strong>I</strong> (the course rule), P1 → S: <strong>(I, S, I)</strong>.</p></div></div>
+<div class="quiz" data-id="M2" data-answer="0"><p class="q">M2 Final states after step 6: course MSI, then MESI?</p><ol class="opts"><li>MSI (S,I,I) · MESI (S,I,S)</li><li>MSI (S,I,S) · MESI (S,I,S)</li><li>MSI (S,I,I) · MESI (E,I,I)</li><li>MSI (I,I,M) · MESI (S,I,M)</li></ol><div class="why"><p>MSI: (5) P2 writes → I,I,M (6) P0 reads → P2's M → I, so <strong>(S,I,I)</strong>. MESI: (1) E (2) S,S (3) M,I (4) M→S: S,S,I (5) I,I,M (6) P2's M → S: <strong>(S,I,S)</strong>.</p></div></div>
+<div class="quiz numeric" data-id="M3" data-answer="2"><p class="q">M3 How many times is dirty data written back to memory (either protocol)?</p><div class="why"><p>Every time an M block gives up ownership because of a remote read: step 4 (P0's) and step 6 (P2's) = <strong>2</strong>. Step 5 doesn't write back: P1 was only S, so it's clean.</p></div></div>
+</section>
+
+<section data-topic="File systems · links + appending">
+<h2>S4 · Links, symlinks and growing a file <span class="muted">(10 pts · 8 min)</span></h2>
+<p>4 KB blocks, 4-byte block pointers, inode with <strong>10 direct</strong>, 1 single, 1 double indirect.</p>
+<pre><code>mkdir /a;  mkdir /a/b;  mkdir /a/c
+echo hi &gt; /a/f            # regular file
+ln    /a/f /a/b/g          # hard link
+ln -s /a/f /a/s            # symbolic link</code></pre>
+<p class="callout"><span class="label">How to start</span>A <strong>hard link</strong> is just another directory entry with the <em>same inode number</em>, so the inode's link count goes up by 1. A <strong>symlink</strong> is a new inode whose data is a <em>path</em>: the target's link count doesn't change. A directory's link count = 2 (its own name + its own ".") + 1 for each subdirectory (that subdirectory's ".."). Data is freed only when the link count reaches 0 (and nobody has it open). For growing a file: the new byte's LBN = size ÷ 4096. Then ask: which blocks <em>don't exist yet</em>?</p>
+<div class="quiz numeric" data-id="F1" data-answer="4"><p class="q">F1 Link count of /a?</p><div class="why"><p>2 (the entry "a" in / + /a's own ".") + 2 subdirectories (b/.. and c/..) = <strong>4</strong>. Files f and s don't count: only subdirectories add a "..".</p></div></div>
+<div class="quiz numeric" data-id="F2" data-answer="2"><p class="q">F2 Link count of f's inode?</p><div class="why"><p>/a/f and /a/b/g are two names for one inode → <strong>2</strong>. The symlink doesn't add one.</p></div></div>
+<div class="quiz" data-id="F3" data-answer="2"><p class="q">F3 <code>rm /a/f</code>. Then <code>cat /a/b/g</code> and <code>cat /a/s</code>?</p><ol class="opts"><li>Both fail: the data blocks are freed</li><li>Both print "hi": the inode survives</li><li>g prints "hi"; s fails, dangling</li><li>s prints "hi"; g fails, dangling</li></ol><div class="why"><p>The link count goes 2 → 1, so the inode and its data survive, and g works. s stores the <em>path</em> "/a/f", which no longer exists → "No such file". The data is still on disk, but the symlink can't reach it.</p></div></div>
+<div class="quiz numeric" data-id="F4" data-answer="2"><p class="q">F4 Another file is exactly 40,960 bytes. Append 1 byte. How many <em>new</em> disk blocks get allocated?</p><div class="why"><p>40960 ÷ 4096 = 10 → the new byte is at LBN 10. The directs are LBN 0–9, so they're full. LBN 10 is the first single-indirect entry, and the single-indirect block doesn't exist yet. Allocate the <strong>indirect block + the data block = 2</strong>. <em>Trap:</em> LBN 10 isn't a direct (off by one).</p></div></div>
+<div class="quiz numeric" data-id="F5" data-answer="4198440"><p class="q">F5 Maximum file size, in KB?</p><div class="why"><p>p = 4096 ÷ 4 = 1024 pointers per block. Blocks = 10 + 1024 + 1024² = 1,049,610. × 4 KB = <strong>4,198,440 KB</strong> (about 4 GB). Count the blocks first, then multiply by the block size.</p></div></div>
+</section>
+
+<section data-topic="Pipeline · CPI + Amdahl">
+<h2>S5 · CPI from a hazard mix <span class="muted">(8 pts · 7 min)</span></h2>
+<p>PIPE with forwarding. Instruction mix: 20% loads, and half of them are followed right away by an instruction that uses the loaded value. 15% conditional jumps, predicted taken, 40% mispredicted. 5% <code>ret</code>. Course penalties: load-use 1 bubble, mispredict 2, ret 3.</p>
+<p class="callout"><span class="label">How to start</span>CPI = 1 + Σ (fraction of instructions that hit the hazard × bubbles). For each hazard, multiply <em>every</em> fraction in the chain: load-use = 0.20 × 0.5 × 1. Time = instructions × CPI × cycle time, so speedup = old time ÷ new time. If only CPI changes, speedup = old CPI ÷ new CPI.</p>
+<div class="quiz numeric" data-id="P1" data-answer="1.37" data-tol="0.005"><p class="q">P1 CPI?</p><div class="why"><p>1 + 0.2 × 0.5 × 1 + 0.15 × 0.4 × 2 + 0.05 × 3 = 1 + 0.10 + 0.12 + 0.15 = <strong>1.37</strong>.</p></div></div>
+<div class="quiz numeric" data-id="P2" data-answer="1.034" data-tol="0.002"><p class="q">P2 A better predictor drops mispredicts to 25%. Speedup (3 decimals)?</p><div class="why"><p>New CPI = 1 + 0.10 + 0.15 × 0.25 × 2 + 0.15 = 1.325. 1.37 ÷ 1.325 = <strong>1.034</strong>. That's small, because branches were only 0.12 of the 0.37.</p></div></div>
+<div class="quiz numeric" data-id="P3" data-answer="1.149" data-tol="0.002"><p class="q">P3 Instead: a deeper pipeline makes the clock cycle <strong>20% shorter</strong>, but a mispredict now costs 4 (at 40%). Speedup vs. the original (3 decimals)?</p><div class="why"><p>New CPI = 1 + 0.10 + 0.15 × 0.4 × 4 + 0.15 = 1.49. New time per instruction = 1.49 × 0.8T = 1.192T. 1.37 ÷ 1.192 = <strong>1.149</strong>. <em>Trap:</em> "20% shorter" means × 0.8, not ÷ 1.2.</p></div></div>
+</section>
+
+<section data-topic="y86 · encoding + addresses">
+<h2>S6 · Encode it <span class="muted">(8 pts · 7 min)</span></h2>
+<pre><code>0x100:  irmovq $0x10, %rbx
+        mrmovq 8(%rbx), %rax
+        addq   %rax, %rcx
+        jle    done
+        call   f
+done:   halt</code></pre>
+<p class="callout"><span class="label">How to start</span>Sizes: halt/nop 1 · rrmovq/OPq/pushq/popq 2 · irmovq/rmmovq/mrmovq 10 · jXX/call 9 · ret 1. Add the sizes to get each address. Register numbers: rax 0, rcx 1, rdx 2, rbx 3, rsp 4, rbp 5, rsi 6, rdi 7, none f. Constants are 8 bytes, <strong>little-endian</strong> (lowest byte first). jXX function codes: jmp 0, jle 1, jl 2, je 3, jne 4, jge 5, jg 6.</p>
+<div class="quiz numeric text" data-id="Y1" data-answer="128"><p class="q">Y1 Address of <code>done</code> (hex)?</p><div class="why"><p>0x100 + 10 (irmovq) = 0x10a; + 10 (mrmovq) = 0x114; + 2 (addq) = 0x116; + 9 (jle) = 0x11f; + 9 (call) = <strong>0x128</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="Y2" data-answer="712801000000000000"><p class="q">Y2 Encoding of <code>jle done</code> (hex bytes, no spaces)?</p><div class="why"><p>71 (jXX, function 1 = le), then 0x128 as 8 little-endian bytes: 28 01 00 00 00 00 00 00 → <strong>712801000000000000</strong>.</p></div></div>
+<div class="quiz numeric text" data-id="Y3" data-answer="50030800000000000000"><p class="q">Y3 Encoding of <code>mrmovq 8(%rbx), %rax</code>?</p><div class="why"><p>50, then rA = the destination %rax = 0, rB = the base %rbx = 3 → 03. Then 8 as 8 little-endian bytes → <strong>50 03 08 00 00 00 00 00 00 00</strong>. <em>Trap:</em> for both mrmovq and rmmovq, rA is the data register and rB is the base.</p></div></div>
+<div class="quiz numeric text" data-id="Y4" data-answer="128"><p class="q">Y4 If <code>call f</code> runs, what return address does it push (hex)?</p><div class="why"><p>The return address is the address of the instruction after the call = 0x11f + 9 = <strong>0x128</strong> (here that's <code>done</code>).</p></div></div>
+</section>
+
+<section data-topic="Caches · two-level AMAT">
+<h2>S7 · Two-level AMAT <span class="muted">(6 pts · 5 min)</span></h2>
+<p>L1: hit 1 cycle, miss rate 10%. L2: an <strong>additional</strong> 10 cycles, <em>local</em> miss rate 20%. Memory: an <strong>additional</strong> 100 cycles.</p>
+<p class="callout"><span class="label">How to start</span>Work from the inside out. First: L2's average cost = L2 time + L2 miss rate × memory penalty. Then: AMAT = L1 hit + L1 miss rate × (that L2 cost). "Local" miss rate = misses ÷ accesses <em>that reach L2</em>. Global = L1 miss rate × local.</p>
+<div class="quiz numeric" data-id="T1" data-answer="4" data-tol="0.005"><p class="q">T1 AMAT in cycles?</p><div class="why"><p>L2 cost = 10 + 0.2 × 100 = 30. AMAT = 1 + 0.1 × 30 = <strong>4</strong>.</p></div></div>
+<div class="quiz numeric" data-id="T2" data-answer="0.02" data-tol="0.0005"><p class="q">T2 Global L2 miss rate (decimal)?</p><div class="why"><p>0.1 × 0.2 = <strong>0.02</strong>: 2% of all accesses go to memory.</p></div></div>
+<div class="quiz" data-id="T3" data-answer="1"><p class="q">T3 Which change gives the lower AMAT?</p><ol class="opts"><li>Halve the memory latency → 3.0</li><li>Halve the L1 miss rate → 2.5</li><li>Both give the same AMAT → 3.0</li><li>Halve the L1 miss rate → 3.0</li></ol><div class="why"><p>Halve the L1 miss rate: 1 + 0.05 × 30 = 2.5. Halve memory: 1 + 0.1 × (10 + 0.2 × 50) = 3.0. Cutting the L1 miss rate wins, because it saves the whole 30-cycle L2 cost on every miss it removes.</p></div></div>
+</section>
+
+<section data-topic="Processes · shared vs separate offsets">
+<h2>S8 · Offsets one more time <span class="muted">(6 pts · 5 min)</span></h2>
+<pre><code>int fd = open("f", O_RDWR | O_CREAT | O_TRUNC, 0644);
+write(fd, "ab", 2);
+if (fork() == 0) { write(fd, "cd", 2); exit(0); }
+wait(NULL);
+lseek(fd, 1, SEEK_SET);
+write(fd, "X", 1);
+int fd2 = open("f", O_RDONLY);
+read(fd2, buf, 4);</code></pre>
+<p class="callout"><span class="label">How to start</span>After fork, parent and child share <strong>one</strong> open-file entry, so they share one offset: a write by either one moves it for both. A <strong>new open()</strong> makes a new entry with its own offset starting at 0. Track one line per step: <em>file contents | offset of each entry</em>.</p>
+<div class="quiz" data-id="O1" data-answer="2"><p class="q">O1 What does <code>read(fd2, …)</code> put in buf?</p><ol class="opts"><li>"abXd"</li><li>"Xbcd"</li><li>"aXcd"</li><li>"abcd"</li></ol><div class="why"><p>"ab" → offset 2. The child writes "cd" at the <em>shared</em> offset 2 → "abcd", offset 4. The parent seeks to 1 and writes X → "aXcd". fd2 is a new entry at offset 0 → reads <strong>"aXcd"</strong>.</p></div></div>
+<div class="quiz numeric" data-id="O2" data-answer="2"><p class="q">O2 fd's offset after the parent writes "X"?</p><div class="why"><p>lseek set it to 1, and writing 1 byte moves it to <strong>2</strong>. fd2's offset is separate (it's 4 after the read).</p></div></div>
+<div class="quiz" data-id="O3" data-answer="0"><p class="q">O3 Change it: the child does its <em>own</em> <code>open("f", O_WRONLY)</code> and writes "cd" through that. Final contents?</p><ol class="opts"><li>"cX"</li><li>"aX"</li><li>"cXd"</li><li>"aXcd"</li></ol><div class="why"><p>The child's new entry starts at offset 0 → "cd" overwrites "ab" → "cd". The parent seeks to 1 and writes X → <strong>"cX"</strong>. That's the same "separate opens overwrite" trap as L15 D4.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">For any miss, paste the ID and your trace, or just ask "explain for a beginner". I'll find the exact step that broke and give you a new version that tests the same trap.</p>
+<p class="muted">Read: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf">OSTEP ch. 40</a> (S4) · <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">ch. 19</a> (S1). Cheat sheets: <a href="../../reference/0004-filesystem-cheatsheet.html">file systems</a> · <a href="../../reference/0005-vm-cheatsheet.html">VM</a> · <a href="../../reference/0003-cache-cheatsheet.html">caches</a> · <a href="../../reference/0001-pipeline-hazards-cheatsheet.html">pipeline</a>. <a href="0015-chained-drills-2.html">← Lesson 15</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>
