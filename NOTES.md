@@ -164,3 +164,9 @@
 ## 2026-12-16 · Lesson 15 results: 19/34 answered
 - Missed A3 (thought TLB hit still reads tables), A7 (gave 400 = PPN*128, dropped offset/wrong shift), A8, C1 (10), C5 (thought cached block still read), D1/D2 (ignored exit(0)), E1 (32), E4 (37), E5 (21248 = TOTAL cycles 256*80+768, forgot ÷1024 accesses), F1 (2), G3 (19 = used forwarding number), H1 (2008: added instead of subtracting), H3, H4 (1ff0: stopped before ret pop). F2/F3 unanswered. CoW 3/3 (fixed L14 B3), E2/E3 right (fixed L14 E3), D3 right.
 - Google AI answers to A3/A7/A8/C1/C5/D/E1/S5 checked: consistent with course rules.
+
+## 2026-12-17 · Lesson 16 results: 12/20 answered (S1, Y2–Y4, S8 not attempted)
+- Missed B4 (3: counted every eviction, not only dirty ones), M1, F1 (3), F2 (5: counted path parts), P3 (1.14: truncated, needed 1.149), Y1 (11c: address sum slip, 40 dec = 0x28), T2 (30 = L2 cost, not 0.1×0.2), T3.
+- Right: B1–B3, B5 cache trace, M2/M3, F3–F5 (append + max size), P1/P2, T1.
+- Student shared a grade calc (Google AI): quiz avg ~64%, needs ~36% on final to pass (unverified vs syllabus). Reddit: past finals had unfamiliar terms; students prepped with in-class/quizzes/tutorials/labs.
+- Google AI explanations of S2–S7 checked: consistent with course rules (the "even first hex digit → set 0" shortcut is specific to this layout).
