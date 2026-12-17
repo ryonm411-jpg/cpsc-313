@@ -172,4 +172,4 @@
 - Google AI explanations of S2–S7 checked: consistent with course rules (the "even first hex digit → set 0" shortcut is specific to this layout).
 
 ## 2026-12-17 · Lesson 17 built (exam eve)
-- Repeat misses in new numbers + "unfamiliar wording" S1 (Reddit: terms never seen). 38 Qs, node-verified. Exam 12-18. Ask for score; then tell them to stop and sleep.
+- Repeat misses in new numbers + "unfamiliar wording" S1 (Reddit: terms never seen). 34 Qs, node-verified. Exam 12-18. Ask for score; then tell them to stop and sleep.
