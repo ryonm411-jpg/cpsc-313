@@ -170,3 +170,6 @@
 - Right: B1–B3, B5 cache trace, M2/M3, F3–F5 (append + max size), P1/P2, T1.
 - Student shared a grade calc (Google AI): quiz avg ~64%, needs ~36% on final to pass (unverified vs syllabus). Reddit: past finals had unfamiliar terms; students prepped with in-class/quizzes/tutorials/labs.
 - Google AI explanations of S2–S7 checked: consistent with course rules (the "even first hex digit → set 0" shortcut is specific to this layout).
+
+## 2026-12-17 · Lesson 17 built (exam eve)
+- Repeat misses in new numbers + "unfamiliar wording" S1 (Reddit: terms never seen). 38 Qs, node-verified. Exam 12-18. Ask for score; then tell them to stop and sleep.

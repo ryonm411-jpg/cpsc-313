@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Eve: Your Misses + Unfamiliar Wording</title>
+<link rel="stylesheet" href="../../assets/course.css">
+</head>
+<body>
+<main>
+
+<header class="lesson">
+  <div class="kicker">CPSC 313 · Final exam prep · Lesson 17</div>
+  <h1>Exam Eve</h1>
+  <p class="subtitle">This is the last set before the exam. It has two jobs. <strong>(1) Your repeat misses in new numbers:</strong> stack direction, AMAT as an <em>average</em>, exit() in fork code, dirty-only write-backs, link counts, global miss rate, TLB hit = 1 reference, building the PA. <strong>(2) Unfamiliar wording:</strong> Reddit warned about "terms I'd never seen", so S1 asks about ideas you know using names you may not have seen. About 55 minutes. Afterwards, stop and sleep.</p>
+</header>
+
+<p class="callout"><span class="label">Exam habit</span>Before every answer, ask three things. <strong>Did I stop early?</strong> (the last pop, the ÷ for an average, the final digit) · <strong>Is this number from this question</strong>, not the one before it? · <strong>Is the unit right?</strong> (bytes, blocks, entries, KB, cycles, a decimal)</p>
+
+<section data-topic="Unfamiliar wording → known method">
+<h2>S1 · New words, old ideas <span class="muted">(8 pts · 8 min)</span></h2>
+<p class="callout"><span class="label">How to start</span>When a term is new, don't panic. Ask: <em>what does it count, and which of my formulas uses those things?</em> Each question below is a method you already know, under a different name.</p>
+<div class="quiz numeric" data-id="U1" data-answer="256"><p class="q">U1 <strong>TLB reach</strong> = how much memory the TLB can map at once. 64 entries, 4 KB pages. Reach in KB?</p><div class="why"><p>Each entry maps one page. 64 × 4 KB = <strong>256 KB</strong>. If a program's working set is bigger than this, it gets lots of TLB misses.</p></div></div>
+<div class="quiz numeric" data-id="U2" data-answer="120" data-tol="0.01"><p class="q">U2 <strong>Effective access time</strong> (EAT): TLB hit rate 90%, TLB lookup time ignored, each memory reference 100 ns, two-level page table. EAT in ns?</p><div class="why"><p>It's AMAT for translation. A hit costs 1 reference (the data) = 100. A miss costs 2 PTE reads + the data = 300. 0.9 × 100 + 0.1 × 300 = <strong>120</strong>. That's the same "TLB hit = 1 reference, 2-level miss = 3" rule you used in Lesson 15.</p></div></div>
+<div class="quiz" data-id="U3" data-answer="2"><p class="q">U3 The <strong>page-table base register</strong> (PTBR, or CR3 on x86) holds…</p><ol class="opts"><li>the VA of the current page</li><li>the PPN of the faulting page</li><li>the PA of the level-1 table</li><li>the tag of the TLB entry</li></ol><div class="why"><p>The page walk starts here: PTBR + L1 index × PTE size = the address of the L1 PTE. It has to be a <em>physical</em> address, otherwise you'd need translation to do translation. Each process has its own value, and the OS changes it on a context switch.</p></div></div>
+<div class="quiz numeric" data-id="U4" data-answer="2288"><p class="q">U4 <strong>Internal fragmentation</strong> = bytes allocated but unused. A 10,000-byte file with 4 KB blocks: how many bytes are wasted?</p><div class="why"><p>⌈10000 ÷ 4096⌉ = 3 blocks = 12,288 B. 12,288 − 10,000 = <strong>2288</strong>. Round <em>up</em> to whole blocks, because a file can't use part of a block.</p></div></div>
+<div class="quiz numeric" data-id="U5" data-answer="5"><p class="q">U5 <strong>Reference count</strong> (another name for the link count) of a directory holding 3 subdirectories and 5 files?</p><div class="why"><p>2 + number of subdirectories = 2 + 3 = <strong>5</strong>. Files don't count. This was your F1 miss on Lesson 16.</p></div></div>
+<div class="quiz" data-id="U6" data-answer="1"><p class="q">U6 In <code>for (i…) sum += a[i];</code>, which kind of locality does each use?</p><ol class="opts"><li>sum spatial, a[i] temporal</li><li>sum temporal, a[i] spatial</li><li>both of them use spatial</li><li>both of them use temporal</li></ol><div class="why"><p>sum is the <em>same</em> address over and over → temporal. a[i] uses <em>neighbouring</em> addresses on the same line → spatial.</p></div></div>
+<div class="quiz" data-id="U7" data-answer="3"><p class="q">U7 A miss that would have <strong>hit in a fully associative cache of the same size</strong> is a…</p><ol class="opts"><li>cold (compulsory) miss</li><li>capacity miss</li><li>coherence miss</li><li>conflict miss</li></ol><div class="why"><p>If full associativity would have kept the line, the only problem was that it mapped to the same set as another line → <strong>conflict</strong>. Cold = first touch ever. Capacity = the cache is too small even when fully associative. Coherence = another core invalidated the line.</p></div></div>
+<div class="quiz" data-id="U8" data-answer="0"><p class="q">U8 A process does <code>fd = open("f")</code>, then <code>unlink("f")</code>, then <code>read(fd, …)</code>. Result?</p><ol class="opts"><li>The read works; the data is freed at close</li><li>The read fails; the inode is gone</li><li>The read works; the name still exists</li><li>The read fails; fd is closed for it</li></ol><div class="why"><p>unlink removes the <em>name</em> (link count → 0), but the inode stays alive while an open file still points to it. The data is freed when the last fd is closed. That's the "link count 0 <em>and</em> nobody has it open" rule.</p></div></div>
+</section>
+
+<section data-topic="Assembly · stack direction">
+<h2>S2 · The stack, two arguments <span class="muted">(10 pts · 7 min)</span></h2>
+<p>%rsp = 0x3000. <code>call h</code> is at address 0x480.</p>
+<pre><code>main: pushq  %rsi
+      pushq  %rdi
+      call   h          # at 0x480
+h:    pushq  %rbp
+      rrmovq %rsp, %rbp
+      pushq  %rbx
+      ...
+      popq   %rbx
+      popq   %rbp
+      ret</code></pre>
+<p class="callout"><span class="label">How to start</span>The stack grows <strong>down</strong>. push/call: <em>subtract 8 first</em>, then store. pop/ret: load, <em>then add 8</em>. Make a table <em>%rsp after | value stored</em>, one row per instruction. The code address (0x480) only matters for the return address = 0x480 + 9.</p>
+<div class="quiz numeric text" data-id="H1" data-answer="2fe8"><p class="q">H1 Address of the return address (hex)?</p><div class="why"><p>pushq %rsi → 0x2ff8. pushq %rdi → 0x2ff0. call → <strong>0x2fe8</strong>, which holds 0x489. <em>Check:</em> 3 pushes × 8 = 24 = 0x18 below 0x3000.</p></div></div>
+<div class="quiz numeric text" data-id="H2" data-answer="2fe0"><p class="q">H2 %rbp inside h, after rrmovq (hex)?</p><div class="why"><p>pushq %rbp: 0x2fe8 − 8 = <strong>0x2fe0</strong>, and rrmovq copies it into %rbp.</p></div></div>
+<div class="quiz" data-id="H3" data-answer="1"><p class="q">H3 What do 16(%rbp) and 24(%rbp) hold?</p><ol class="opts"><li>%rsi, then %rdi</li><li>%rdi, then %rsi</li><li>return addr, then %rdi</li><li>old %rbp, then return</li></ol><div class="why"><p>16(%rbp) = 0x2ff0, which holds %rdi (pushed <em>last</em>, so it's closest). 24(%rbp) = 0x2ff8, which holds %rsi. The last thing pushed sits nearest the frame.</p></div></div>
+<div class="quiz numeric text" data-id="H4" data-answer="2fd8"><p class="q">H4 %rsp right after pushq %rbx (hex)?</p><div class="why"><p>0x2fe0 − 8 = <strong>0x2fd8</strong>. <em>Trap:</em> 0x2fe8 would mean you added.</p></div></div>
+<div class="quiz numeric text" data-id="H5" data-answer="2ff0"><p class="q">H5 %rsp right after h's <code>ret</code> (hex)?</p><div class="why"><p>popq %rbx → 0x2fe0, popq %rbp → 0x2fe8, <strong>ret → 0x2ff0</strong>. Don't stop at popq %rbp: ret pops too. The two arguments are still on the stack (0x2ff0 and 0x2ff8).</p></div></div>
+</section>
+
+<section data-topic="VM · TLB hit vs. 2-level walk (32-bit)">
+<h2>S3 · Two loads, 32-bit <span class="muted">(10 pts · 8 min)</span></h2>
+<p>32-bit VA, 4 KB pages, two-level table split 10 | 10 | 12. TLB: 16 entries, 4-way.</p>
+<pre><code>TLB set 0: (tag 0x100, PPN 0x077, v 1)  (tag 0x201, PPN 0x0aa, v 0)
+TLB set 3: (tag 0x100, PPN 0x2c1, v 1)  (tag 0x0ff, PPN 0x004, v 1)
+Page walk for load 2 → PPN 0x13</code></pre>
+<p class="callout"><span class="label">How to start</span>4 KB → 12 offset bits = <strong>3 hex digits</strong>, so here the hex shortcut works. VPN = VA ≫ 12. TLB sets = 16 ÷ 4 = 4 → index = VPN &amp; 3, tag = VPN ≫ 2. L1 index = VA ≫ 22. L2 index = VPN &amp; 0x3ff. PA = PPN followed by the 3 offset hex digits.</p>
+<p>Load 1: <strong>VA 0x00403a7c</strong>.</p>
+<div class="quiz" data-id="V1" data-answer="2"><p class="q">V1 VPN, TLB set, tag?</p><ol class="opts"><li>VPN 0x403, set 0, tag 0x201</li><li>VPN 0x403a, set 2, tag 0x100e</li><li>VPN 0x403, set 3, tag 0x100</li><li>VPN 0x004, set 0, tag 0x001</li></ol><div class="why"><p>0x00403a7c ≫ 12 = 0x00403. 0x403 = 0100 0000 00<strong>11</strong> → set 3. 0x403 ≫ 2 = 0x100 → tag 0x100.</p></div></div>
+<div class="quiz numeric text" data-id="V2" data-answer="2c1a7c"><p class="q">V2 Set 3 has tag 0x100, v 1 → hit, PPN 0x2c1. PA (hex)?</p><div class="why"><p>PPN 0x2c1 followed by offset 0xa7c → <strong>0x2c1a7c</strong>. The offset is copied over unchanged.</p></div></div>
+<div class="quiz numeric" data-id="V3" data-answer="1"><p class="q">V3 Memory references for load 1?</p><div class="why"><p>A TLB hit means no page walk → only the data = <strong>1</strong>. (Your Lesson 15 A3 miss.)</p></div></div>
+<p>Load 2: <strong>VA 0x00804010</strong>.</p>
+<div class="quiz" data-id="V4" data-answer="0"><p class="q">V4 TLB result, and the walk indices (L1, L2)?</p><ol class="opts"><li>Miss (stale entry); walk (2, 4)</li><li>Hit in set 0; no walk at all</li><li>Miss (stale entry); walk (4, 2)</li><li>Page fault; walk (2, 4)</li></ol><div class="why"><p>VPN 0x804 → set 0x804 &amp; 3 = 0, tag 0x804 ≫ 2 = 0x201. Set 0 has 0x201 but v = 0 → miss. L1 = 0x00804010 ≫ 22 = 2. L2 = 0x804 &amp; 0x3ff = 4.</p></div></div>
+<div class="quiz numeric text" data-id="V5" data-answer="13010"><p class="q">V5 Walk → PPN 0x13. PA (hex)?</p><div class="why"><p>0x13 followed by 0x010 → <strong>0x13010</strong>. <em>Trap:</em> 0x13 followed by "10" (only 2 digits) is wrong: the offset is always 3 hex digits here, leading zeros included.</p></div></div>
+<div class="quiz numeric" data-id="V6" data-answer="3"><p class="q">V6 Memory references for load 2?</p><div class="why"><p>L1 PTE + L2 PTE + data = <strong>3</strong>.</p></div></div>
+</section>
+
+<section data-topic="Caches · write-through vs write-back">
+<h2>S4 · Same trace, two write policies <span class="muted">(10 pts · 9 min)</span></h2>
+<p>Direct-mapped, 4 sets, 16-byte lines, starts empty. set = (addr ≫ 4) &amp; 3, tag = addr ≫ 6.</p>
+<pre><code>R 0x00   W 0x40   R 0x40   W 0x08   R 0x48   R 0x00</code></pre>
+<p class="callout"><span class="label">How to start</span>All six addresses land in set 0 (check!), so track one box. <strong>Write-through + no-write-allocate:</strong> every write goes straight to memory. A write miss does <em>not</em> load the line. Lines are never dirty. <strong>Write-back + write-allocate:</strong> a write miss loads the line and marks it dirty. Memory is written only when a <em>dirty</em> line is evicted.</p>
+<div class="quiz numeric" data-id="W1" data-answer="5"><p class="q">W1 Write-through, no-write-allocate: misses?</p><div class="why"><p>R00 miss (load tag 0) · W40 miss (memory only, the box still holds tag 0) · R40 miss (load tag 1) · W08 miss (memory only) · R48 <strong>hit</strong> (tag 1) · R00 miss → <strong>5</strong>.</p></div></div>
+<div class="quiz numeric" data-id="W2" data-answer="2"><p class="q">W2 Write-through: how many writes go to memory?</p><div class="why"><p>Every write, hit or miss, goes to memory: W40 and W08 = <strong>2</strong>. There are 0 dirty write-backs, because no line is ever dirty.</p></div></div>
+<div class="quiz numeric" data-id="W3" data-answer="5"><p class="q">W3 Write-back, write-allocate: misses?</p><div class="why"><p>R00 miss · W40 miss (load tag 1, dirty) · R40 <strong>hit</strong> · W08 miss (load tag 0, dirty) · R48 miss · R00 miss → <strong>5</strong>.</p></div></div>
+<div class="quiz numeric" data-id="W4" data-answer="2"><p class="q">W4 Write-back: dirty write-backs?</p><div class="why"><p>W08 evicts tag 1 (dirty from W40) → 1. R48 evicts tag 0 (dirty from W08) → 2. R00 evicts tag 1, which was reloaded by a read, so it's clean → no write-back. Total <strong>2</strong>. Count only the <em>dirty</em> evictions, not every eviction (your Lesson 16 B4 miss).</p></div></div>
+<div class="quiz" data-id="W5" data-answer="3"><p class="q">W5 Why does R40 hit under write-back but miss under write-through?</p><ol class="opts"><li>Write-through makes the line dirty</li><li>Write-back has a bigger cache size</li><li>Write-through evicts on every write</li><li>No-write-allocate didn't load the line</li></ol><div class="why"><p>With no-write-allocate, W40 wrote only to memory, so the line wasn't in the cache when R40 came. With write-allocate, W40 brought the line in, so R40 hit.</p></div></div>
+</section>
+
+<section data-topic="Processes · nested fork + exit">
+<h2>S5 · Nested fork <span class="muted">(6 pts · 5 min)</span></h2>
+<pre><code>int fd = open("o", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+if (fork() == 0) {
+    write(fd, "a", 1);
+    if (fork() == 0) { write(fd, "b", 1); exit(0); }
+    wait(NULL);
+    exit(0);
+}
+wait(NULL);
+write(fd, "c", 1);</code></pre>
+<p class="callout"><span class="label">How to start</span>Draw the tree: P → C → G. For each write, ask <strong>who reaches this line?</strong> exit() stops a process right there. wait() blocks until a child finishes, and that fixes the order. One open() before the forks → one shared offset, so nothing overwrites.</p>
+<div class="quiz numeric" data-id="K1" data-answer="3"><p class="q">K1 Total processes?</p><div class="why"><p>P forks C. C forks G. G exits. P never forks again → <strong>3</strong>.</p></div></div>
+<div class="quiz" data-id="K2" data-answer="2"><p class="q">K2 Final contents of "o"?</p><ol class="opts"><li>"cab"</li><li>"acb"</li><li>"abc"</li><li>"ab"</li></ol><div class="why"><p>C writes a, then G writes b. C waits for G, then exits. P waits for C, then writes c → <strong>"abc"</strong>. Both waits force this order, and the shared offset makes the bytes pile up one after another.</p></div></div>
+<div class="quiz numeric" data-id="K3" data-answer="4"><p class="q">K3 Delete the <em>second</em> <code>exit(0)</code> (the one after C's wait). Size of "o"?</p><div class="why"><p>Now C falls out of the if and reaches <code>wait(NULL)</code> (it has no children left, so it returns at once) and then <code>write "c"</code>. P also writes c. a + b + c + c = <strong>4</strong>. The rule from Lesson 15 D2: <em>every process still alive</em> runs the line after the block.</p></div></div>
+</section>
+
+<section data-topic="Averages, rates, cycles">
+<h2>S6 · Averages vs. totals <span class="muted">(8 pts · 6 min)</span></h2>
+<p class="callout"><span class="label">How to start</span><strong>AMAT and CPI are averages.</strong> If you computed a total, divide by the count. Global miss rate = (L1 miss rate) × (L2 <em>local</em> miss rate). Cycles = instructions + stalls + squashed + 4.</p>
+<div class="quiz numeric" data-id="R1" data-answer="7" data-tol="0.005"><p class="q">R1 1000 accesses, 100 misses. A hit takes 2 cycles, and a miss costs an <em>additional</em> 50. AMAT?</p><div class="why"><p>Miss rate 0.1 → 2 + 0.1 × 50 = <strong>7</strong> cycles per access. (The total is 7000 cycles. Answering 7000 is your Lesson 15 E5 slip.)</p></div></div>
+<div class="quiz numeric" data-id="R2" data-answer="0.02" data-tol="0.0005"><p class="q">R2 L1 miss rate 5%, L2 local miss rate 40%. Global L2 miss rate (decimal)?</p><div class="why"><p>0.05 × 0.4 = <strong>0.02</strong>. That's the fraction of <em>all</em> accesses that reach memory.</p></div></div>
+<div class="quiz numeric" data-id="R3" data-answer="31"><p class="q">R3 20 instructions, 5 stall cycles, 1 mispredict. Total cycles?</p><div class="why"><p>A mispredict = 2 squashed. 20 + 5 + 2 + 4 = <strong>31</strong>.</p></div></div>
+<div class="quiz numeric" data-id="R4" data-answer="1.55" data-tol="0.005"><p class="q">R4 CPI for R3 (2 decimals)?</p><div class="why"><p>31 ÷ 20 = <strong>1.55</strong>. (This course counts the +4 fill in the cycles. If a question says "ignoring fill", use 27 ÷ 20.)</p></div></div>
+</section>
+
+<section data-topic="Pipeline · stalls, quick">
+<h2>S7 · A straight-line stall count <span class="muted">(6 pts · 5 min)</span></h2>
+<pre><code>irmovq $1, %rax
+addq   %rax, %rbx
+mrmovq 0(%rbx), %rcx
+rrmovq %rcx, %rdx
+halt</code></pre>
+<p class="callout"><span class="label">How to start</span>For each instruction, find the register it <em>reads</em> and how far back it was written. No forwarding: 1 back = 3 stalls, 2 back = 2, 3 back = 1. With forwarding: only a load followed right away by a use = 1.</p>
+<div class="quiz numeric" data-id="G1" data-answer="9"><p class="q">G1 No forwarding: stall cycles?</p><div class="why"><p>addq reads %rax 1 back → 3. mrmovq reads %rbx 1 back → 3. rrmovq reads %rcx 1 back → 3. Total <strong>9</strong>. (The stalls already push each instruction back, so the distances don't change.)</p></div></div>
+<div class="quiz numeric" data-id="G2" data-answer="18"><p class="q">G2 No forwarding: total cycles?</p><div class="why"><p>5 + 9 + 0 + 4 = <strong>18</strong>.</p></div></div>
+<div class="quiz numeric" data-id="G3" data-answer="10"><p class="q">G3 With forwarding: total cycles?</p><div class="why"><p>Only mrmovq → rrmovq is load-use → 1. 5 + 1 + 4 = <strong>10</strong>.</p></div></div>
+</section>
+
+<h2>Score</h2>
+<div id="score"></div>
+<p class="ask">Send me your score and the question IDs you missed. If any explanation doesn't make sense, ask "explain for a beginner" and I'll go through it with the course's rules. Then <strong>stop studying and sleep</strong>: tomorrow, sleep is worth more marks than one more set.</p>
+<p class="muted">Cheat sheets for a last look: <a href="../../reference/0006-crowd-sheet-errata.html">crowd-sheet errata</a> · <a href="../../reference/0005-vm-cheatsheet.html">VM</a> · <a href="../../reference/0004-filesystem-cheatsheet.html">file systems</a> · <a href="../../reference/0003-cache-cheatsheet.html">caches</a> · <a href="../../reference/0001-pipeline-hazards-cheatsheet.html">pipeline</a>. Read: <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/vm-tlbs.pdf">OSTEP ch. 19</a> (TLBs, S1/S3). <a href="0016-likely-final-mix.html">← Lesson 16</a> · <a href="index.html">Final exam plan</a></p>
+</main>
+
+<script src="../../assets/quiz.js"></script>
+<script src="../../assets/score.js"></script>
+<script>Score.mount(document.getElementById('score'));</script>
+</body>
+</html>
